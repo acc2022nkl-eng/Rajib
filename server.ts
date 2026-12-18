@@ -544,14 +544,15 @@ async function initStorage(): Promise<void> {
   }
 
   const fbApp = getApps()[0] ?? initializeApp({ credential: cert(creds as Parameters<typeof cert>[0]) });
-  const db = getFirestore(fbApp);
+  const databaseId = (process.env.FIRESTORE_DATABASE_ID || '').trim();
+  const db = databaseId ? getFirestore(fbApp, databaseId) : getFirestore(fbApp);
   db.settings({ ignoreUndefinedProperties: true });
 
   const [usersDoc, sheetDoc, smsDoc, iouSnap] = await Promise.all([
-    db.collection('app').doc('users').get(),
-    db.collection('app').doc('sheetConfig').get(),
-    db.collection('app').doc('smsLogs').get(),
-    db.collection('ious').get(),
+    db.collection('nkl_app').doc('users').get(),
+    db.collection('nkl_app').doc('sheetConfig').get(),
+    db.collection('nkl_app').doc('smsLogs').get(),
+    db.collection('nkl_ious').get(),
   ]);
 
   const usersList = usersDoc.exists ? usersDoc.data()?.list : null;
@@ -593,7 +594,7 @@ function writeStoredUsers(users: StoredUser[]): void {
   const data = cleanForFirestore(users);
   const db = firestore;
   enqueueWrite('users', async () => {
-    await db.collection('app').doc('users').set({ list: data });
+    await db.collection('nkl_app').doc('users').set({ list: data });
   });
 }
 
@@ -607,7 +608,7 @@ function writeSheetConfig(config: SheetConfig): void {
   const data = cleanForFirestore(config);
   const db = firestore;
   enqueueWrite('sheetConfig', async () => {
-    await db.collection('app').doc('sheetConfig').set({ config: data });
+    await db.collection('nkl_app').doc('sheetConfig').set({ config: data });
   });
 }
 
@@ -621,7 +622,7 @@ function appendSmsLog(entry: SmsLogEntry): void {
   const data = cleanForFirestore(cacheSms);
   const db = firestore;
   enqueueWrite('smsLogs', async () => {
-    await db.collection('app').doc('smsLogs').set({ list: data });
+    await db.collection('nkl_app').doc('smsLogs').set({ list: data });
   });
 }
 
@@ -653,10 +654,10 @@ function writeStoredIous(records: ServerIOURecord[]): void {
   enqueueWrite('ious', async () => {
     const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
     for (const item of toSet) {
-      ops.push((b) => b.set(db.collection('ious').doc(item.id), item.data));
+      ops.push((b) => b.set(db.collection('nkl_ious').doc(item.id), item.data));
     }
     for (const id of toDelete) {
-      ops.push((b) => b.delete(db.collection('ious').doc(id)));
+      ops.push((b) => b.delete(db.collection('nkl_ious').doc(id)));
     }
     for (let i = 0; i < ops.length; i += 400) {
       const batch = db.batch();
