@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
 
 dotenv.config();
 
@@ -100,7 +103,7 @@ function getEnvUsers(): EnvUserEntry[] | null {
   return null;
 }
 
-function readStoredUsers(): StoredUser[] | null {
+function readStoredUsersFile(): StoredUser[] | null {
   try {
     if (!fs.existsSync(USERS_FILE)) return null;
     const raw = fs.readFileSync(USERS_FILE, 'utf8');
@@ -114,12 +117,12 @@ function readStoredUsers(): StoredUser[] | null {
   }
 }
 
-function writeStoredUsers(users: StoredUser[]): void {
+function writeStoredUsersFile(users: StoredUser[]): void {
   ensureDataDir();
   fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), { encoding: 'utf8', mode: 0o600 });
 }
 
-function readSheetConfig(): SheetConfig | null {
+function readSheetConfigFile(): SheetConfig | null {
   try {
     if (!fs.existsSync(SHEET_CONFIG_FILE)) return null;
     const raw = fs.readFileSync(SHEET_CONFIG_FILE, 'utf8');
@@ -133,7 +136,7 @@ function readSheetConfig(): SheetConfig | null {
   }
 }
 
-function writeSheetConfig(config: SheetConfig): void {
+function writeSheetConfigFile(config: SheetConfig): void {
   ensureDataDir();
   fs.writeFileSync(SHEET_CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: 'utf8' });
 }
@@ -154,7 +157,7 @@ interface SmsLogEntry {
   createdAt: string;
 }
 
-function readSmsLogs(): SmsLogEntry[] {
+function readSmsLogsFile(): SmsLogEntry[] {
   try {
     if (!fs.existsSync(SMS_LOG_FILE)) return [];
     const raw = fs.readFileSync(SMS_LOG_FILE, 'utf8');
@@ -165,9 +168,9 @@ function readSmsLogs(): SmsLogEntry[] {
   }
 }
 
-function appendSmsLog(entry: SmsLogEntry): void {
+function appendSmsLogFile(entry: SmsLogEntry): void {
   ensureDataDir();
-  const existing = readSmsLogs();
+  const existing = readSmsLogsFile();
   const next = [entry, ...existing].slice(0, 200);
   fs.writeFileSync(SMS_LOG_FILE, JSON.stringify(next, null, 2), { encoding: 'utf8' });
 }
@@ -198,7 +201,7 @@ interface ServerIOURecord {
   createdAt: string;
 }
 
-function readStoredIous(): ServerIOURecord[] {
+function readStoredIousFile(): ServerIOURecord[] {
   try {
     if (!fs.existsSync(IOUS_FILE)) return [];
     const raw = fs.readFileSync(IOUS_FILE, 'utf8');
@@ -209,7 +212,7 @@ function readStoredIous(): ServerIOURecord[] {
   }
 }
 
-function writeStoredIous(records: ServerIOURecord[]): void {
+function writeStoredIousFile(records: ServerIOURecord[]): void {
   ensureDataDir();
   fs.writeFileSync(IOUS_FILE, JSON.stringify(records, null, 2), { encoding: 'utf8', mode: 0o600 });
 }
@@ -483,7 +486,188 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   next();
 }
 
+
+// ---------------------------------------------------------------------------
+// Persistent storage: Firestore (when FIREBASE_SERVICE_ACCOUNT is set), with
+// the original local .data files as a development fallback.
+// Data is loaded into memory at startup; every write updates memory at once
+// and is then saved to Firestore through a serialized, retrying queue.
+// ---------------------------------------------------------------------------
+let firestore: Firestore | null = null;
+let cacheUsers: StoredUser[] | null = null;
+let cacheSheet: SheetConfig | null = null;
+let cacheSms: SmsLogEntry[] = [];
+let cacheIous: ServerIOURecord[] = [];
+let cacheIouJson = new Map<string, string>(); // docId -> JSON of last saved record
+let writeChain: Promise<void> = Promise.resolve();
+
+function iouDocId(iouNumber: string): string {
+  return encodeURIComponent(String(iouNumber).trim().toLowerCase()).replace(/\./g, '%2E') || 'unknown';
+}
+
+function cleanForFirestore<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function enqueueWrite(label: string, task: () => Promise<void>): void {
+  writeChain = writeChain.then(async () => {
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        await task();
+        return;
+      } catch (err) {
+        console.error(`[firestore] ${label} failed (attempt ${attempt}/4):`, err);
+        if (attempt < 4) await new Promise((r) => setTimeout(r, 500 * attempt));
+      }
+    }
+  });
+}
+
+async function initStorage(): Promise<void> {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  if (!raw) {
+    console.warn(
+      '[storage] FIREBASE_SERVICE_ACCOUNT is not set: using local .data files. ' +
+        'Data will be LOST on Render restarts/redeploys.'
+    );
+    return;
+  }
+
+  let creds: Record<string, unknown>;
+  try {
+    creds = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON.');
+  }
+  if (typeof creds.private_key === 'string') {
+    creds.private_key = creds.private_key.replace(/\\n/g, '\n');
+  }
+
+  const fbApp = getApps()[0] ?? initializeApp({ credential: cert(creds as Parameters<typeof cert>[0]) });
+  const db = getFirestore(fbApp);
+  db.settings({ ignoreUndefinedProperties: true });
+
+  const [usersDoc, sheetDoc, smsDoc, iouSnap] = await Promise.all([
+    db.collection('app').doc('users').get(),
+    db.collection('app').doc('sheetConfig').get(),
+    db.collection('app').doc('smsLogs').get(),
+    db.collection('ious').get(),
+  ]);
+
+  const usersList = usersDoc.exists ? usersDoc.data()?.list : null;
+  cacheUsers = Array.isArray(usersList) && usersList.length === 3 ? (usersList as StoredUser[]) : null;
+
+  const sheetCfg = sheetDoc.exists ? (sheetDoc.data()?.config as SheetConfig | undefined) : undefined;
+  cacheSheet = sheetCfg && typeof sheetCfg.spreadsheetId === 'string' && sheetCfg.spreadsheetId.trim() ? sheetCfg : null;
+
+  const smsList = smsDoc.exists ? smsDoc.data()?.list : null;
+  cacheSms = Array.isArray(smsList) ? (smsList as SmsLogEntry[]) : [];
+
+  const records: ServerIOURecord[] = [];
+  cacheIouJson = new Map();
+  iouSnap.forEach((d) => {
+    const rec = d.data() as ServerIOURecord;
+    records.push(rec);
+    cacheIouJson.set(d.id, JSON.stringify(rec));
+  });
+  records.sort((a, b) => {
+    const byDate = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    if (byDate !== 0) return byDate;
+    return (parseIOUSequenceServer(b.iouNumber) ?? 0) - (parseIOUSequenceServer(a.iouNumber) ?? 0);
+  });
+  cacheIous = records;
+
+  firestore = db;
+  console.log(
+    `[storage] Firestore connected: users=${cacheUsers ? 3 : 0}, ious=${cacheIous.length}, smsLogs=${cacheSms.length}`
+  );
+}
+
+function readStoredUsers(): StoredUser[] | null {
+  return firestore ? cacheUsers : readStoredUsersFile();
+}
+
+function writeStoredUsers(users: StoredUser[]): void {
+  if (!firestore) return writeStoredUsersFile(users);
+  cacheUsers = users;
+  const data = cleanForFirestore(users);
+  const db = firestore;
+  enqueueWrite('users', async () => {
+    await db.collection('app').doc('users').set({ list: data });
+  });
+}
+
+function readSheetConfig(): SheetConfig | null {
+  return firestore ? cacheSheet : readSheetConfigFile();
+}
+
+function writeSheetConfig(config: SheetConfig): void {
+  if (!firestore) return writeSheetConfigFile(config);
+  cacheSheet = config;
+  const data = cleanForFirestore(config);
+  const db = firestore;
+  enqueueWrite('sheetConfig', async () => {
+    await db.collection('app').doc('sheetConfig').set({ config: data });
+  });
+}
+
+function readSmsLogs(): SmsLogEntry[] {
+  return firestore ? cacheSms : readSmsLogsFile();
+}
+
+function appendSmsLog(entry: SmsLogEntry): void {
+  if (!firestore) return appendSmsLogFile(entry);
+  cacheSms = [entry, ...cacheSms].slice(0, 200);
+  const data = cleanForFirestore(cacheSms);
+  const db = firestore;
+  enqueueWrite('smsLogs', async () => {
+    await db.collection('app').doc('smsLogs').set({ list: data });
+  });
+}
+
+function readStoredIous(): ServerIOURecord[] {
+  return firestore ? cacheIous : readStoredIousFile();
+}
+
+function writeStoredIous(records: ServerIOURecord[]): void {
+  if (!firestore) return writeStoredIousFile(records);
+  const db = firestore;
+  const nextJson = new Map<string, string>();
+  const toSet: Array<{ id: string; data: ServerIOURecord }> = [];
+  for (const rec of records) {
+    const id = iouDocId(rec.iouNumber);
+    const clean = cleanForFirestore(rec);
+    const json = JSON.stringify(clean);
+    nextJson.set(id, json);
+    if (cacheIouJson.get(id) !== json) toSet.push({ id, data: clean });
+  }
+  const toDelete: string[] = [];
+  for (const id of cacheIouJson.keys()) {
+    if (!nextJson.has(id)) toDelete.push(id);
+  }
+
+  cacheIous = records;
+  cacheIouJson = nextJson;
+
+  if (toSet.length === 0 && toDelete.length === 0) return;
+  enqueueWrite('ious', async () => {
+    const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
+    for (const item of toSet) {
+      ops.push((b) => b.set(db.collection('ious').doc(item.id), item.data));
+    }
+    for (const id of toDelete) {
+      ops.push((b) => b.delete(db.collection('ious').doc(id)));
+    }
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = db.batch();
+      for (const op of ops.slice(i, i + 400)) op(batch);
+      await batch.commit();
+    }
+  });
+}
+
 async function startServer() {
+  await initStorage();
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
