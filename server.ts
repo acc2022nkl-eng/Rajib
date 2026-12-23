@@ -5,9 +5,8 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-import type { Firestore } from 'firebase-admin/firestore';
+import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 dotenv.config();
 
@@ -488,24 +487,24 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
 
 // ---------------------------------------------------------------------------
-// Persistent storage: Firestore (when FIREBASE_SERVICE_ACCOUNT is set), with
-// the original local .data files as a development fallback.
-// Data is loaded into memory at startup; every write updates memory at once
-// and is then saved to Firestore through a serialized, retrying queue.
+// Persistent storage: Supabase Postgres (when SUPABASE_URL and
+// SUPABASE_SERVICE_ROLE_KEY are set), with the original local .data files as a
+// development fallback. Data is loaded into memory at startup; every write
+// updates memory at once and is then saved through a serialized, retrying queue.
 // ---------------------------------------------------------------------------
-let firestore: Firestore | null = null;
+let supabase: SupabaseClient | null = null;
 let cacheUsers: StoredUser[] | null = null;
 let cacheSheet: SheetConfig | null = null;
 let cacheSms: SmsLogEntry[] = [];
 let cacheIous: ServerIOURecord[] = [];
-let cacheIouJson = new Map<string, string>(); // docId -> JSON of last saved record
+let cacheIouJson = new Map<string, string>(); // row id -> JSON of last saved record
 let writeChain: Promise<void> = Promise.resolve();
 
-function iouDocId(iouNumber: string): string {
-  return encodeURIComponent(String(iouNumber).trim().toLowerCase()).replace(/\./g, '%2E') || 'unknown';
+function iouRowId(iouNumber: string): string {
+  return String(iouNumber).trim().toLowerCase() || 'unknown';
 }
 
-function cleanForFirestore<T>(value: T): T {
+function cleanForDb<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
@@ -516,7 +515,7 @@ function enqueueWrite(label: string, task: () => Promise<void>): void {
         await task();
         return;
       } catch (err) {
-        console.error(`[firestore] ${label} failed (attempt ${attempt}/4):`, err);
+        console.error(`[supabase] ${label} failed (attempt ${attempt}/4):`, err);
         if (attempt < 4) await new Promise((r) => setTimeout(r, 500 * attempt));
       }
     }
@@ -524,53 +523,55 @@ function enqueueWrite(label: string, task: () => Promise<void>): void {
 }
 
 async function initStorage(): Promise<void> {
-  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-  if (!raw) {
+  const url = (process.env.SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key) {
     console.warn(
-      '[storage] FIREBASE_SERVICE_ACCOUNT is not set: using local .data files. ' +
+      '[storage] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set: using local .data files. ' +
         'Data will be LOST on Render restarts/redeploys.'
     );
     return;
   }
 
-  let creds: Record<string, unknown>;
-  try {
-    creds = JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON.');
+  const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const kvRes = await sb.from('nkl_kv').select('key,value');
+  if (kvRes.error) {
+    throw new Error(`Supabase: cannot read table nkl_kv (${kvRes.error.message}). Did you run the SQL setup?`);
   }
-  if (typeof creds.private_key === 'string') {
-    creds.private_key = creds.private_key.replace(/\\n/g, '\n');
-  }
+  const kv = new Map<string, unknown>();
+  for (const row of kvRes.data ?? []) kv.set(String(row.key), row.value);
 
-  const fbApp = getApps()[0] ?? initializeApp({ credential: cert(creds as Parameters<typeof cert>[0]) });
-  const databaseId = (process.env.FIRESTORE_DATABASE_ID || '').trim();
-  const db = databaseId ? getFirestore(fbApp, databaseId) : getFirestore(fbApp);
-  db.settings({ ignoreUndefinedProperties: true });
+  const usersVal = kv.get('users');
+  cacheUsers = Array.isArray(usersVal) && usersVal.length === 3 ? (usersVal as StoredUser[]) : null;
 
-  const [usersDoc, sheetDoc, smsDoc, iouSnap] = await Promise.all([
-    db.collection('nkl_app').doc('users').get(),
-    db.collection('nkl_app').doc('sheetConfig').get(),
-    db.collection('nkl_app').doc('smsLogs').get(),
-    db.collection('nkl_ious').get(),
-  ]);
+  const sheetVal = kv.get('sheetConfig') as SheetConfig | undefined;
+  cacheSheet =
+    sheetVal && typeof sheetVal.spreadsheetId === 'string' && sheetVal.spreadsheetId.trim() ? sheetVal : null;
 
-  const usersList = usersDoc.exists ? usersDoc.data()?.list : null;
-  cacheUsers = Array.isArray(usersList) && usersList.length === 3 ? (usersList as StoredUser[]) : null;
-
-  const sheetCfg = sheetDoc.exists ? (sheetDoc.data()?.config as SheetConfig | undefined) : undefined;
-  cacheSheet = sheetCfg && typeof sheetCfg.spreadsheetId === 'string' && sheetCfg.spreadsheetId.trim() ? sheetCfg : null;
-
-  const smsList = smsDoc.exists ? smsDoc.data()?.list : null;
-  cacheSms = Array.isArray(smsList) ? (smsList as SmsLogEntry[]) : [];
+  const smsVal = kv.get('smsLogs');
+  cacheSms = Array.isArray(smsVal) ? (smsVal as SmsLogEntry[]) : [];
 
   const records: ServerIOURecord[] = [];
   cacheIouJson = new Map();
-  iouSnap.forEach((d) => {
-    const rec = d.data() as ServerIOURecord;
-    records.push(rec);
-    cacheIouJson.set(d.id, JSON.stringify(rec));
-  });
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const res = await sb
+      .from('nkl_ious')
+      .select('id,data')
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (res.error) {
+      throw new Error(`Supabase: cannot read table nkl_ious (${res.error.message}). Did you run the SQL setup?`);
+    }
+    const rows = res.data ?? [];
+    for (const row of rows) {
+      const rec = row.data as ServerIOURecord;
+      records.push(rec);
+      cacheIouJson.set(String(row.id), JSON.stringify(rec));
+    }
+    if (rows.length < PAGE) break;
+  }
   records.sort((a, b) => {
     const byDate = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
     if (byDate !== 0) return byDate;
@@ -578,69 +579,66 @@ async function initStorage(): Promise<void> {
   });
   cacheIous = records;
 
-  firestore = db;
+  supabase = sb;
   console.log(
-    `[storage] Firestore connected: users=${cacheUsers ? 3 : 0}, ious=${cacheIous.length}, smsLogs=${cacheSms.length}`
+    `[storage] Supabase connected: users=${cacheUsers ? 3 : 0}, ious=${cacheIous.length}, smsLogs=${cacheSms.length}`
   );
 }
 
+function saveKv(sb: SupabaseClient, label: string, key: string, value: unknown): void {
+  enqueueWrite(label, async () => {
+    const { error } = await sb
+      .from('nkl_kv')
+      .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw new Error(error.message);
+  });
+}
+
 function readStoredUsers(): StoredUser[] | null {
-  return firestore ? cacheUsers : readStoredUsersFile();
+  return supabase ? cacheUsers : readStoredUsersFile();
 }
 
 function writeStoredUsers(users: StoredUser[]): void {
-  if (!firestore) return writeStoredUsersFile(users);
+  if (!supabase) return writeStoredUsersFile(users);
   cacheUsers = users;
-  const data = cleanForFirestore(users);
-  const db = firestore;
-  enqueueWrite('users', async () => {
-    await db.collection('nkl_app').doc('users').set({ list: data });
-  });
+  saveKv(supabase, 'users', 'users', cleanForDb(users));
 }
 
 function readSheetConfig(): SheetConfig | null {
-  return firestore ? cacheSheet : readSheetConfigFile();
+  return supabase ? cacheSheet : readSheetConfigFile();
 }
 
 function writeSheetConfig(config: SheetConfig): void {
-  if (!firestore) return writeSheetConfigFile(config);
+  if (!supabase) return writeSheetConfigFile(config);
   cacheSheet = config;
-  const data = cleanForFirestore(config);
-  const db = firestore;
-  enqueueWrite('sheetConfig', async () => {
-    await db.collection('nkl_app').doc('sheetConfig').set({ config: data });
-  });
+  saveKv(supabase, 'sheetConfig', 'sheetConfig', cleanForDb(config));
 }
 
 function readSmsLogs(): SmsLogEntry[] {
-  return firestore ? cacheSms : readSmsLogsFile();
+  return supabase ? cacheSms : readSmsLogsFile();
 }
 
 function appendSmsLog(entry: SmsLogEntry): void {
-  if (!firestore) return appendSmsLogFile(entry);
+  if (!supabase) return appendSmsLogFile(entry);
   cacheSms = [entry, ...cacheSms].slice(0, 200);
-  const data = cleanForFirestore(cacheSms);
-  const db = firestore;
-  enqueueWrite('smsLogs', async () => {
-    await db.collection('nkl_app').doc('smsLogs').set({ list: data });
-  });
+  saveKv(supabase, 'smsLogs', 'smsLogs', cleanForDb(cacheSms));
 }
 
 function readStoredIous(): ServerIOURecord[] {
-  return firestore ? cacheIous : readStoredIousFile();
+  return supabase ? cacheIous : readStoredIousFile();
 }
 
 function writeStoredIous(records: ServerIOURecord[]): void {
-  if (!firestore) return writeStoredIousFile(records);
-  const db = firestore;
+  if (!supabase) return writeStoredIousFile(records);
+  const sb = supabase;
   const nextJson = new Map<string, string>();
-  const toSet: Array<{ id: string; data: ServerIOURecord }> = [];
+  const toUpsert: Array<{ id: string; data: ServerIOURecord }> = [];
   for (const rec of records) {
-    const id = iouDocId(rec.iouNumber);
-    const clean = cleanForFirestore(rec);
+    const id = iouRowId(rec.iouNumber);
+    const clean = cleanForDb(rec);
     const json = JSON.stringify(clean);
     nextJson.set(id, json);
-    if (cacheIouJson.get(id) !== json) toSet.push({ id, data: clean });
+    if (cacheIouJson.get(id) !== json) toUpsert.push({ id, data: clean });
   }
   const toDelete: string[] = [];
   for (const id of cacheIouJson.keys()) {
@@ -650,19 +648,20 @@ function writeStoredIous(records: ServerIOURecord[]): void {
   cacheIous = records;
   cacheIouJson = nextJson;
 
-  if (toSet.length === 0 && toDelete.length === 0) return;
+  if (toUpsert.length === 0 && toDelete.length === 0) return;
   enqueueWrite('ious', async () => {
-    const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
-    for (const item of toSet) {
-      ops.push((b) => b.set(db.collection('nkl_ious').doc(item.id), item.data));
+    for (let i = 0; i < toUpsert.length; i += 500) {
+      const chunk = toUpsert.slice(i, i + 500).map((r) => ({
+        id: r.id,
+        data: r.data,
+        updated_at: new Date().toISOString(),
+      }));
+      const { error } = await sb.from('nkl_ious').upsert(chunk, { onConflict: 'id' });
+      if (error) throw new Error(error.message);
     }
-    for (const id of toDelete) {
-      ops.push((b) => b.delete(db.collection('nkl_ious').doc(id)));
-    }
-    for (let i = 0; i < ops.length; i += 400) {
-      const batch = db.batch();
-      for (const op of ops.slice(i, i + 400)) op(batch);
-      await batch.commit();
+    for (let i = 0; i < toDelete.length; i += 200) {
+      const { error } = await sb.from('nkl_ious').delete().in('id', toDelete.slice(i, i + 200));
+      if (error) throw new Error(error.message);
     }
   });
 }
