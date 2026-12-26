@@ -2,15 +2,22 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Cloud,
+  Download,
   ExternalLink,
   FileSpreadsheet,
+  FolderCheck,
+  HardDrive,
   KeyRound,
   LogOut,
   MessageSquare,
   RefreshCw,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type { OperatorUser, SheetConfig } from '../types/iou';
+import type { DriveBackupFile } from '../utils/googleSheets';
 
 interface WorkspaceSheetModalProps {
   isOpen: boolean;
@@ -30,6 +37,21 @@ interface WorkspaceSheetModalProps {
   onRequestPushToSheet: () => void;
   onOperatorLogout: () => void;
   onAccountsUpdated?: (users: OperatorUser[]) => void;
+  firebaseProjectId?: string;
+  driveBackups?: DriveBackupFile[];
+  driveBusy?: boolean;
+  backupNotice?: {
+    type: 'success' | 'error';
+    text: string;
+    sheetUrl?: string;
+    driveUrl?: string;
+  } | null;
+  onDismissBackupNotice?: () => void;
+  onRefreshDriveBackups?: () => Promise<void>;
+  onRequestDriveBackup?: () => void;
+  onRequestFullBackupAll?: () => void;
+  onRequestRestoreDriveBackup?: (file: DriveBackupFile) => void;
+  onRequestDeleteDriveBackup?: (file: DriveBackupFile) => void;
 }
 
 export const WorkspaceSheetModal: React.FC<WorkspaceSheetModalProps> = ({
@@ -50,6 +72,16 @@ export const WorkspaceSheetModal: React.FC<WorkspaceSheetModalProps> = ({
   onRequestPushToSheet,
   onOperatorLogout,
   onAccountsUpdated,
+  firebaseProjectId,
+  driveBackups = [],
+  driveBusy = false,
+  backupNotice = null,
+  onDismissBackupNotice,
+  onRefreshDriveBackups,
+  onRequestDriveBackup,
+  onRequestFullBackupAll,
+  onRequestRestoreDriveBackup,
+  onRequestDeleteDriveBackup,
 }) => {
   const [existingInput, setExistingInput] = useState('');
   const [accounts, setAccounts] = useState<OperatorUser[]>([]);
@@ -412,6 +444,200 @@ export const WorkspaceSheetModal: React.FC<WorkspaceSheetModalProps> = ({
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Full Site Backup (Drive + Google Sheet), Firestore & Drive Backup Panel */}
+            {googleConnected && (
+              <div className="space-y-3 pt-2">
+                {/* One-Click Full Site Backup Banner */}
+                {onRequestFullBackupAll && (
+                  <div className="p-4 bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 border border-indigo-200/90 rounded-lg space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 text-xs font-bold text-indigo-950">
+                          <FolderCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>Full Site Backup (Google Drive &amp; Google Sheet)</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          {currentUser.role === 'admin'
+                            ? 'Saves IOUs, SMS logs, operator profiles (no passwords), summary report, and full employee directory to Drive folder and all Sheet tabs.'
+                            : 'Saves your scoped IOU ledger and SMS logs into your Google Drive backup folder.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={driveBusy || isSyncing}
+                        onClick={onRequestFullBackupAll}
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700 rounded-md shadow-xs cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                      >
+                        <Upload className={`w-3.5 h-3.5 ${driveBusy || isSyncing ? 'animate-pulse' : ''}`} />
+                        {driveBusy || isSyncing
+                          ? 'Backing Up...'
+                          : currentUser.role === 'admin'
+                            ? 'Backup All (Drive & Sheet)'
+                            : 'Backup My Data to Drive'}
+                      </button>
+                    </div>
+
+                    {backupNotice && (
+                      <div
+                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border text-[11px] ${
+                          backupNotice.type === 'success'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {backupNotice.type === 'success' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          )}
+                          <span className="font-medium break-words">{backupNotice.text}</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {backupNotice.driveUrl && (
+                            <a
+                              href={backupNotice.driveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-indigo-700 hover:underline inline-flex items-center gap-1"
+                            >
+                              Open Drive
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {backupNotice.sheetUrl && (
+                            <a
+                              href={backupNotice.sheetUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                            >
+                              Open Sheet
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {onDismissBackupNotice && (
+                            <button
+                              type="button"
+                              onClick={onDismissBackupNotice}
+                              className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                              aria-label="Dismiss backup notice"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-emerald-50/70 border border-emerald-200 rounded-md text-xs">
+                  <div className="flex items-center gap-2 text-emerald-900 font-medium">
+                    <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Firebase Cloud Firestore Active</span>
+                  </div>
+                  <span className="text-[11px] font-mono-num text-emerald-800">
+                    Project: {firebaseProjectId || 'gen-lang-client-0592352407'} · asia-south1
+                  </span>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+                      <HardDrive className="w-4 h-4 text-indigo-600" />
+                      Google Drive Backups
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {onRefreshDriveBackups && (
+                        <button
+                          type="button"
+                          disabled={driveBusy}
+                          onClick={onRefreshDriveBackups}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${driveBusy ? 'animate-spin' : ''}`} />
+                          Refresh
+                        </button>
+                      )}
+                      {onRequestDriveBackup && (
+                        <button
+                          type="button"
+                          disabled={driveBusy}
+                          onClick={onRequestDriveBackup}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded cursor-pointer disabled:opacity-50"
+                        >
+                          <Upload className="w-3 h-3" />
+                          Save Drive Snapshot
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {driveBackups.length === 0 ? (
+                    <p className="text-[11px] text-slate-500">
+                      No Drive backups saved yet for your account. Click &ldquo;Backup All (Drive &amp; Sheet)&rdquo; or &ldquo;Save Drive Snapshot&rdquo; to create a full backup.
+                    </p>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto space-y-1.5">
+                      {driveBackups.map((file) => (
+                        <div
+                          key={file.id}
+                          className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-mono-num font-medium text-slate-800 truncate">
+                              {file.name}
+                            </div>
+                            {file.modifiedTime && (
+                              <div className="text-[10px] text-slate-400">
+                                {new Date(file.modifiedTime).toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onRequestRestoreDriveBackup && (
+                              <button
+                                type="button"
+                                disabled={driveBusy}
+                                onClick={() => onRequestRestoreDriveBackup(file)}
+                                title={`Restore IOUs from ${file.name}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded cursor-pointer disabled:opacity-50"
+                              >
+                                <Download className="w-3 h-3" />
+                                Restore
+                              </button>
+                            )}
+                            {file.webViewLink && (
+                              <a
+                                href={file.webViewLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Open ${file.name} in Google Drive`}
+                                className="p-1 text-indigo-700 hover:bg-indigo-50 rounded"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {onRequestDeleteDriveBackup && (
+                              <button
+                                type="button"
+                                onClick={() => onRequestDeleteDriveBackup(file)}
+                                aria-label={`Delete ${file.name}`}
+                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

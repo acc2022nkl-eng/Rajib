@@ -35,7 +35,7 @@ export const StickySummaryBar: React.FC<StickySummaryBarProps> = ({
 
   return (
     <div
-      className="no-print sticky top-0 z-30 bg-slate-900 text-slate-100 border-b border-slate-800"
+      className="no-print sticky top-0 z-30 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-slate-100 border-b border-indigo-900/60 shadow-sm"
       aria-label="Live IOU Scoring and Summary Bar"
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-4 overflow-x-auto">
@@ -46,11 +46,11 @@ export const StickySummaryBar: React.FC<StickySummaryBarProps> = ({
             className="flex items-center gap-1.5 text-slate-200 hover:text-white cursor-pointer"
             title="Account & Google Sheets settings"
           >
-            <span className="text-slate-400">User:</span>
+            <span className="text-indigo-300/80">User:</span>
             <span className="font-mono-num font-semibold text-white">{currentUser.id}</span>
           </button>
 
-          <span className="text-slate-700" aria-hidden="true">
+          <span className="text-indigo-700/70" aria-hidden="true">
             |
           </span>
 
@@ -59,8 +59,8 @@ export const StickySummaryBar: React.FC<StickySummaryBarProps> = ({
             onClick={onOpenSheetModal}
             className={`inline-flex items-center gap-1.5 font-medium cursor-pointer ${
               googleConnected && sheetConfig
-                ? 'text-emerald-400 hover:text-emerald-300'
-                : 'text-amber-400 hover:text-amber-300'
+                ? 'text-emerald-300 hover:text-emerald-200'
+                : 'text-amber-300 hover:text-amber-200'
             }`}
             title="Manage Google Sheets sync"
           >
@@ -72,37 +72,37 @@ export const StickySummaryBar: React.FC<StickySummaryBarProps> = ({
             </span>
           </button>
 
-          <span className="text-slate-700" aria-hidden="true">
+          <span className="text-indigo-700/70" aria-hidden="true">
             |
           </span>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">Next:</span>
-            <span className="font-mono-num font-semibold text-white">{nextIouNumber}</span>
+            <span className="text-indigo-300/80">Next:</span>
+            <span className="font-mono-num font-semibold text-sky-300">{nextIouNumber}</span>
           </div>
 
-          <span className="text-slate-700" aria-hidden="true">
+          <span className="text-indigo-700/70" aria-hidden="true">
             |
           </span>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">Disbursed:</span>
+            <span className="text-indigo-300/80">Disbursed:</span>
             <span className="font-mono-num font-semibold text-white">
               Tk. {formatTaka(totalDisbursed)}
             </span>
           </div>
 
-          <span className="text-slate-700" aria-hidden="true">
+          <span className="text-indigo-700/70" aria-hidden="true">
             |
           </span>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">Pending:</span>
-            <span className="font-mono-num font-semibold text-amber-400">
+            <span className="text-indigo-300/80">Pending:</span>
+            <span className="font-mono-num font-semibold text-amber-300">
               Tk. {formatTaka(pendingAmount)}
             </span>
             {overdueRecords.length > 0 && (
-              <span className="font-mono-num text-rose-400 font-medium">
+              <span className="font-mono-num text-rose-300 font-semibold">
                 ({overdueRecords.length} overdue)
               </span>
             )}
@@ -113,23 +113,31 @@ export const StickySummaryBar: React.FC<StickySummaryBarProps> = ({
         <button
           type="button"
           onClick={onNavigateSummary}
-          className="flex items-center gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded px-1.5 py-1 hover:bg-slate-800/70 transition-colors cursor-pointer"
+          className="flex items-center gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded px-2 py-1 hover:bg-white/10 transition-colors cursor-pointer"
           title="View full IOU settlement summary"
         >
-          <span className="text-xs text-slate-400 whitespace-nowrap">Settlement Score</span>
-          <div className="w-24 sm:w-28 h-2 bg-slate-800 rounded-full overflow-hidden">
+          <span className="text-xs text-indigo-200 whitespace-nowrap">Settlement Score</span>
+          <div className="w-24 sm:w-28 h-2 bg-slate-800/90 border border-indigo-800/60 rounded-full overflow-hidden">
             <div
-              className={`h-full transition-all duration-200 ${
+              className={`h-full transition-all duration-300 ${
                 redemptionRate >= 75
-                  ? 'bg-emerald-500'
+                  ? 'bg-gradient-to-r from-emerald-400 to-teal-400'
                   : redemptionRate >= 40
-                    ? 'bg-amber-500'
-                    : 'bg-rose-500'
+                    ? 'bg-gradient-to-r from-amber-400 to-orange-400'
+                    : 'bg-gradient-to-r from-rose-500 to-red-400'
               }`}
               style={{ width: `${redemptionRate}%` }}
             />
           </div>
-          <span className="font-mono-num text-xs font-semibold text-white">
+          <span
+            className={`font-mono-num text-xs font-bold ${
+              redemptionRate >= 75
+                ? 'text-emerald-300'
+                : redemptionRate >= 40
+                  ? 'text-amber-300'
+                  : 'text-rose-300'
+            }`}
+          >
             {redemptionRate}%
           </span>
         </button>

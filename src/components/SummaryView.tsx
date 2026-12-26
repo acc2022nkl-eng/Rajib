@@ -180,10 +180,12 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header & Controls */}
-      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="no-print rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">IOU Summary &amp; Accounts Report</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-xl font-bold tracking-tight text-white">
+            IOU Summary &amp; Accounts Report
+          </h1>
+          <p className="text-xs text-indigo-100/85 mt-1">
             {currentUser && !isAdmin
               ? `Private IOU summary for ${currentUser.name} (${currentUser.id}) · Only your own vouchers are included`
               : 'Section-wise and employee-wise advance reconciliation for Nayem Knit Wear Ltd.'}
@@ -191,12 +193,14 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md text-xs">
+          <div className="flex items-center gap-1 p-1 bg-white/10 rounded-lg text-xs">
             <button
               type="button"
               onClick={() => applyQuickPreset('all')}
-              className={`px-2.5 py-1 rounded font-medium cursor-pointer ${
-                !fromDate && !toDate ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                !fromDate && !toDate
+                  ? 'bg-indigo-500 text-white shadow-xs'
+                  : 'text-indigo-100 hover:bg-white/10'
               }`}
             >
               All Time
@@ -204,14 +208,14 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
             <button
               type="button"
               onClick={() => applyQuickPreset('month')}
-              className="px-2.5 py-1 rounded font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="px-2.5 py-1 rounded-md font-medium text-indigo-100 hover:bg-white/10 cursor-pointer transition-colors"
             >
               This Month
             </button>
             <button
               type="button"
               onClick={() => applyQuickPreset('today')}
-              className="px-2.5 py-1 rounded font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="px-2.5 py-1 rounded-md font-medium text-indigo-100 hover:bg-white/10 cursor-pointer transition-colors"
             >
               Today
             </button>
@@ -222,21 +226,21 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
             aria-label="From date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="px-2.5 py-1.5 text-xs font-mono-num bg-white border border-slate-200 rounded-md"
+            className="px-2.5 py-1.5 text-xs font-mono-num bg-white text-slate-900 border border-slate-200 rounded-md"
           />
-          <span className="text-xs text-slate-400">to</span>
+          <span className="text-xs text-indigo-200">to</span>
           <input
             type="date"
             aria-label="To date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="px-2.5 py-1.5 text-xs font-mono-num bg-white border border-slate-200 rounded-md"
+            className="px-2.5 py-1.5 text-xs font-mono-num bg-white text-slate-900 border border-slate-200 rounded-md"
           />
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-100 bg-white/10 border border-white/20 rounded-md hover:bg-white/20 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV
@@ -245,7 +249,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-300 rounded-md hover:from-emerald-300 hover:to-teal-200 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             Print Summary
@@ -283,51 +287,51 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
 
         {/* Summary Totals Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <div className="text-[11px] font-medium text-slate-500">Total Vouchers</div>
+          <div className="bg-gradient-to-br from-white to-slate-50 border border-slate-200 border-t-2 border-t-slate-600 rounded-xl p-4 shadow-xs">
+            <div className="text-[11px] font-semibold text-slate-600">Total Vouchers</div>
             <div className="text-xl font-bold font-mono-num text-slate-900 mt-1">{totals.count}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <div className="text-[11px] font-medium text-slate-500">Gross Disbursed</div>
-            <div className="text-xl font-bold font-mono-num text-slate-900 mt-1">
+          <div className="bg-gradient-to-br from-white to-indigo-50/70 border border-indigo-200/75 border-t-2 border-t-indigo-600 rounded-xl p-4 shadow-xs">
+            <div className="text-[11px] font-semibold text-indigo-900/80">Gross Disbursed</div>
+            <div className="text-xl font-bold font-mono-num text-indigo-950 mt-1">
               Tk. {formatTaka(totals.gross)}
             </div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <div className="text-[11px] font-medium text-slate-500">Settled / Redeemed</div>
-            <div className="text-xl font-bold font-mono-num text-emerald-700 mt-1">
+          <div className="bg-gradient-to-br from-white to-emerald-50/70 border border-emerald-200/75 border-t-2 border-t-emerald-500 rounded-xl p-4 shadow-xs">
+            <div className="text-[11px] font-semibold text-emerald-900/80">Settled / Redeemed</div>
+            <div className="text-xl font-bold font-mono-num text-emerald-600 mt-1">
               Tk. {formatTaka(totals.redeemed)}
             </div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <div className="text-[11px] font-medium text-slate-500">Outstanding Pending</div>
-            <div className="text-xl font-bold font-mono-num text-amber-700 mt-1">
+          <div className="bg-gradient-to-br from-white to-amber-50/70 border border-amber-200/75 border-t-2 border-t-amber-500 rounded-xl p-4 shadow-xs">
+            <div className="text-[11px] font-semibold text-amber-900/80">Outstanding Pending</div>
+            <div className="text-xl font-bold font-mono-num text-amber-600 mt-1">
               Tk. {formatTaka(totals.pending)}
             </div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <div className="text-[11px] font-medium text-slate-500">Settlement Score</div>
-            <div className="text-xl font-bold font-mono-num text-slate-900 mt-1">
+          <div className="bg-gradient-to-br from-white to-sky-50/70 border border-sky-200/75 border-t-2 border-t-sky-500 rounded-xl p-4 shadow-xs">
+            <div className="text-[11px] font-semibold text-sky-900/80">Settlement Score</div>
+            <div className="text-xl font-bold font-mono-num text-sky-700 mt-1">
               {totals.score}%
             </div>
           </div>
         </div>
 
         {/* Department-Wise Summary Table */}
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">Department-Wise IOU Summary</h2>
+        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-white to-indigo-50/50">
+            <h2 className="text-sm font-bold text-slate-900">Department-Wise IOU Summary</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-4">Section / Department</th>
-                  <th className="py-2.5 px-4 text-right">Slips</th>
-                  <th className="py-2.5 px-4 text-right">Total Disbursed</th>
-                  <th className="py-2.5 px-4 text-right">Redeemed</th>
-                  <th className="py-2.5 px-4 text-right">Pending Balance</th>
-                  <th className="py-2.5 px-4 text-right">Settlement %</th>
+                <tr className="bg-gradient-to-r from-slate-800 via-indigo-950 to-slate-800 text-slate-100 font-semibold print:bg-slate-100 print:text-black">
+                  <th className="py-3 px-4">Section / Department</th>
+                  <th className="py-3 px-4 text-right">Slips</th>
+                  <th className="py-3 px-4 text-right">Total Disbursed</th>
+                  <th className="py-3 px-4 text-right">Redeemed</th>
+                  <th className="py-3 px-4 text-right">Pending Balance</th>
+                  <th className="py-3 px-4 text-right">Settlement %</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -341,7 +345,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
                   byDepartment.map((d) => {
                     const rate = Math.round((d.redeemedCount / d.slips) * 100);
                     return (
-                      <tr key={d.section} className="hover:bg-slate-50/70">
+                      <tr key={d.section} className="even:bg-slate-50/55 hover:bg-indigo-50/40 transition-colors">
                         <td className="py-2.5 px-4 font-semibold text-slate-900">{d.section}</td>
                         <td className="py-2.5 px-4 text-right font-mono-num">{d.slips}</td>
                         <td className="py-2.5 px-4 text-right font-mono-num font-semibold">
@@ -366,21 +370,21 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
         </div>
 
         {/* Employee-Wise Summary Table */}
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">Employee-Wise Advance Summary</h2>
+        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-white to-indigo-50/50">
+            <h2 className="text-sm font-bold text-slate-900">Employee-Wise Advance Summary</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-4">ID No.</th>
-                  <th className="py-2.5 px-4">Employee Name</th>
-                  <th className="py-2.5 px-4">Section</th>
-                  <th className="py-2.5 px-4 text-right">Slips</th>
-                  <th className="py-2.5 px-4 text-right">Total Drawn</th>
-                  <th className="py-2.5 px-4 text-right">Pending Balance</th>
-                  <th className="py-2.5 px-4 text-right">Max Open Working Days</th>
+                <tr className="bg-gradient-to-r from-slate-800 via-indigo-950 to-slate-800 text-slate-100 font-semibold print:bg-slate-100 print:text-black">
+                  <th className="py-3 px-4">ID No.</th>
+                  <th className="py-3 px-4">Employee Name</th>
+                  <th className="py-3 px-4">Section</th>
+                  <th className="py-3 px-4 text-right">Slips</th>
+                  <th className="py-3 px-4 text-right">Total Drawn</th>
+                  <th className="py-3 px-4 text-right">Pending Balance</th>
+                  <th className="py-3 px-4 text-right">Max Open Working Days</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -392,7 +396,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ records, currentUser }
                   </tr>
                 ) : (
                   byEmployee.map((e) => (
-                    <tr key={e.employeeId} className="hover:bg-slate-50/70">
+                    <tr key={e.employeeId} className="even:bg-slate-50/55 hover:bg-indigo-50/40 transition-colors">
                       <td className="py-2.5 px-4 font-mono-num font-semibold text-slate-900">
                         {e.employeeId}
                       </td>

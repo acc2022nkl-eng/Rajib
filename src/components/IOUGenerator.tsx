@@ -12,8 +12,10 @@ import {
   Search,
   Trash2,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { Employee, IOUItem, IOURecord, PrintMode } from '../types/iou';
+import type { GoogleContactMatch } from '../utils/googleSheets';
 import {
   EMPLOYEES,
   findEmployeeById,
@@ -75,6 +77,8 @@ interface IOUGeneratorProps {
   onPrintNow: () => void;
   onLoadLastRecord: () => void;
   lastSavedMessage: string | null;
+  googleConnected?: boolean;
+  onLookupGoogleContacts?: (query: string) => Promise<GoogleContactMatch[]>;
 }
 
 const PURPOSE_PRESETS = [
@@ -123,10 +127,15 @@ export const IOUGenerator: React.FC<IOUGeneratorProps> = ({
   onPrintNow,
   onLoadLastRecord,
   lastSavedMessage,
+  googleConnected = false,
+  onLookupGoogleContacts,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
+  const [contactMatches, setContactMatches] = useState<GoogleContactMatch[]>([]);
+  const [contactLookupBusy, setContactLookupBusy] = useState(false);
+  const [contactLookupNote, setContactLookupNote] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const firstPurposeRef = useRef<HTMLInputElement>(null);
   const amountRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -167,11 +176,39 @@ export const IOUGenerator: React.FC<IOUGeneratorProps> = ({
     onSectionChange(normalizeDepartment(emp.department));
     const normalizedPhone = normalizeBDMobile(emp.mobile);
     onEmployeeMobileChange(normalizedPhone || emp.mobile || '');
+    setContactMatches([]);
+    setContactLookupNote(null);
     setDropdownOpen(false);
     setFormError(null);
     setTimeout(() => {
       firstPurposeRef.current?.focus();
     }, 20);
+  };
+
+  const handleContactLookup = async () => {
+    if (!onLookupGoogleContacts) return;
+    const queryText = employeeName.trim() || employeeMobile.trim() || employeeId.trim();
+    if (!queryText) {
+      setContactLookupNote('Enter an employee name, ID, or phone fragment to search Contacts.');
+      return;
+    }
+    setContactLookupBusy(true);
+    setContactLookupNote(null);
+    setContactMatches([]);
+    try {
+      const results = await onLookupGoogleContacts(queryText);
+      if (results.length === 0) {
+        setContactLookupNote(`No Google Contact phone found matching "${queryText}".`);
+      } else {
+        setContactMatches(results);
+      }
+    } catch (err) {
+      setContactLookupNote(
+        err instanceof Error ? err.message : 'Google Contacts lookup failed.'
+      );
+    } finally {
+      setContactLookupBusy(false);
+    }
   };
 
   const handleIdInputChange = (val: string) => {
@@ -637,17 +674,57 @@ export const IOUGenerator: React.FC<IOUGeneratorProps> = ({
                   </span>
                 ) : null}
               </div>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="emp-mobile-input"
-                  type="tel"
-                  placeholder="e.g. 017XXXXXXXX"
-                  value={employeeMobile}
-                  onChange={(e) => onEmployeeMobileChange(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-sm font-mono-num text-slate-900 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="emp-mobile-input"
+                    type="tel"
+                    placeholder="e.g. 017XXXXXXXX"
+                    value={employeeMobile}
+                    onChange={(e) => onEmployeeMobileChange(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-sm font-mono-num text-slate-900 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  />
+                </div>
+                {googleConnected && onLookupGoogleContacts && (
+                  <button
+                    type="button"
+                    disabled={contactLookupBusy}
+                    onClick={handleContactLookup}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-md transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    {contactLookupBusy ? 'Searching...' : 'Lookup Contact'}
+                  </button>
+                )}
               </div>
+
+              {contactLookupNote && (
+                <p className="mt-1.5 text-[11px] text-slate-600">{contactLookupNote}</p>
+              )}
+
+              {contactMatches.length > 0 && (
+                <div className="mt-1.5 bg-white border border-indigo-200 rounded-md shadow-xs divide-y divide-slate-100">
+                  {contactMatches.map((match, idx) => (
+                    <button
+                      key={`${match.name}-${match.phone}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        const normalized = normalizeBDMobile(match.phone);
+                        onEmployeeMobileChange(normalized || match.phone);
+                        setContactMatches([]);
+                        setContactLookupNote(null);
+                      }}
+                      className="w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 text-xs hover:bg-indigo-50 cursor-pointer"
+                    >
+                      <span className="font-medium text-slate-800 truncate">{match.name}</span>
+                      <span className="font-mono-num font-semibold text-indigo-700 shrink-0">
+                        {match.phone}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="sm:col-span-2">

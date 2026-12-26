@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator or admin Google workspace profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Operator display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "operator"],
+          "description": "Access control role."
+        },
+        "linkedOperatorId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Operator account identifier from the IOU portal."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "updatedAt"]
+    },
+    "IouVoucher": {
+      "title": "IouVoucher",
+      "description": "Issued cash-advance IOU voucher with line items, 5-day redemption state, and SMS delivery status.",
+      "type": "object",
+      "properties": {
+        "iouNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "description": "Unique formatted IOU slip number (e.g. IOU-00202)."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Issue date in YYYY-MM-DD format."
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Employee ID from the factory roster."
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Employee full name."
+        },
+        "employeeMobile": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Normalized Bangladesh mobile number."
+        },
+        "position": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Employee designation."
+        },
+        "section": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Factory department or section."
+        },
+        "items": {
+          "type": "array",
+          "description": "Up to 5 itemized purpose and amount lines."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total IOU amount in Taka."
+        },
+        "amountInWords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Amount spelled out in words."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "redeemed"],
+          "description": "Current redemption status."
+        },
+        "redeemedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Settlement date in YYYY-MM-DD format when redeemed."
+        },
+        "issuedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Portal operator ID who issued the slip."
+        },
+        "preparedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Human-readable prepared-by attribution."
+        },
+        "smsStatus": {
+          "type": "string",
+          "enum": ["sent", "failed", "skipped", "not_configured"],
+          "description": "Latest SMS alert delivery state."
+        },
+        "smsNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Gateway status message or delivery note."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the operator who owns this voucher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "iouNumber",
+        "date",
+        "employeeId",
+        "employeeName",
+        "items",
+        "totalAmount",
+        "amountInWords",
+        "status",
+        "issuedBy",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "Shared Google Sheets ledger reference managed by Admin.",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "description": "Google Spreadsheet document ID."
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Google Spreadsheet title."
+        },
+        "sheetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Worksheet tab name."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID who updated the spreadsheet link."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": ["spreadsheetId", "spreadsheetTitle", "sheetName", "updatedByUid", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicit admin allowlist documents checked by security rules.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Administrator verified email."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private operator profile records keyed by Firebase Auth UID."
+    },
+    "/ious/{iouId}": {
+      "schema": "IouVoucher",
+      "description": "IOU cash-advance voucher records scoped strictly to ownerUid or Admin."
+    },
+    "/settings/{settingId}": {
+      "schema": "WorkspaceConfig",
+      "description": "Admin-managed workspace settings such as connected Google Sheet metadata."
+    },
+    "/admins/{userId}": {
+      "schema": "AdminRole",
+      "description": "Authorized admin UID documents for role verification."
+    }
+  }
+}

@@ -21,21 +21,41 @@ import type {
   SheetConfig,
   SmsDeliveryStatus,
 } from './types/iou';
+import { FIREBASE_PROJECT_ID } from './firebase';
+import {
+  deleteIouFromFirestore,
+  saveIouToFirestore,
+  saveWorkspaceConfigToFirestore,
+  syncUserProfileToFirestore,
+  updateIouSmsInFirestore,
+} from './utils/firestoreSync';
 import {
   appendRecordToSheet,
+  backupAllTabsToSheet,
   createIOUSpreadsheet,
+  deleteDriveBackupFile,
+  downloadDriveBackupRecords,
+  DRIVE_BACKUP_FOLDER_NAME,
+  type DriveBackupFile,
   extractSpreadsheetId,
   fetchRecordsFromSheet,
   getGoogleAccessToken,
+  type GoogleContactMatch,
   googleSignIn,
   googleSignOut,
   initGoogleAuth,
   inspectSpreadsheet,
+  listDriveIouBackups,
   overwriteAllRecordsInSheet,
+  searchGoogleContacts,
+  type SiteFullBackupPayload,
+  type SmsLogEntry,
   updateSingleRecordInSheet,
+  uploadFullSiteBackupToDrive,
 } from './utils/googleSheets';
 import {
   DEFAULT_START_SEQUENCE,
+  EMPLOYEES,
   findEmployeeById,
   formatIOUAlertSms,
   formatIOUNumber,
@@ -78,6 +98,14 @@ export default function App() {
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [driveBackups, setDriveBackups] = useState<DriveBackupFile[]>([]);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    sheetUrl?: string;
+    driveUrl?: string;
+  } | null>(null);
 
   // Generator Form State
   const [iouNumber, setIouNumber] = useState<string>(() => formatIOUNumber(nextSeq));
@@ -130,6 +158,33 @@ export default function App() {
     setIouNumber(formatIOUNumber(next));
   }, []);
 
+  const refreshDriveBackups = useCallback(async (silent = false) => {
+    const accessToken = getGoogleAccessToken();
+    if (!accessToken) {
+      setDriveBackups([]);
+      return;
+    }
+    setDriveBusy(true);
+    try {
+      const files = await listDriveIouBackups(accessToken);
+      setDriveBackups(files);
+    } catch (err) {
+      if (!silent) {
+        setSheetError(err instanceof Error ? err.message : 'Failed to load Google Drive backups.');
+      }
+    } finally {
+      setDriveBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!googleConnected || !currentUser) return;
+    syncUserProfileToFirestore(currentUser).catch(() => {
+      // Non-blocking Firestore profile sync
+    });
+    void refreshDriveBackups(true);
+  }, [googleConnected, currentUser, refreshDriveBackups]);
+
   const persistSheetConfigOnServer = useCallback(
     async (cfg: SheetConfig) => {
       if (!authToken) return;
@@ -141,6 +196,11 @@ export default function App() {
         },
         body: JSON.stringify(cfg),
       });
+      if (getGoogleAccessToken()) {
+        saveWorkspaceConfigToFirestore(cfg).catch(() => {
+          // Non-blocking Firestore config mirror
+        });
+      }
     },
     [authToken]
   );
@@ -267,14 +327,19 @@ export default function App() {
 
         const updatedRec = nextSnapshot.find((rec) => rec.iouNumber === params.iouNumber);
         const accessToken = getGoogleAccessToken();
-        if (accessToken && sheetConfig && updatedRec) {
-          updateSingleRecordInSheet(
-            sheetConfig.spreadsheetId,
-            sheetConfig.sheetName,
-            updatedRec,
-            accessToken
-          ).catch(() => {
-            // Non-blocking SMS metadata sync (updates strictly this single row)
+        if (accessToken && updatedRec) {
+          if (sheetConfig) {
+            updateSingleRecordInSheet(
+              sheetConfig.spreadsheetId,
+              sheetConfig.sheetName,
+              updatedRec,
+              accessToken
+            ).catch(() => {
+              // Non-blocking SMS metadata sync (updates strictly this single row)
+            });
+          }
+          updateIouSmsInFirestore(params.iouNumber, smsStatus, detail, resolvedPhone).catch(() => {
+            // Non-blocking Firestore SMS status sync
           });
         }
 
@@ -362,6 +427,244 @@ export default function App() {
     await googleSignOut();
     setGoogleConnected(false);
     setGoogleEmail(null);
+    setDriveBackups([]);
+  };
+
+  const handleLookupGoogleContacts = useCallback(
+    async (queryText: string): Promise<GoogleContactMatch[]> => {
+      const accessToken = getGoogleAccessToken();
+      if (!accessToken) {
+        throw new Error('Sign in with Google first to look up Contacts.');
+      }
+      return searchGoogleContacts(queryText, accessToken);
+    },
+    []
+  );
+
+  const buildFullSiteBackupPayload = useCallback(async (): Promise<SiteFullBackupPayload> => {
+    let smsLogs: SmsLogEntry[] = [];
+    let accounts: OperatorUser[] = operatorAccounts;
+    if (authToken) {
+      const [logsRes, usersRes] = await Promise.all([
+        fetch('/api/sms/logs', { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null),
+        fetch('/api/auth/users', { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null),
+      ]);
+      if (logsRes && logsRes.ok) {
+        const logsData = await logsRes.json().catch(() => null);
+        if (Array.isArray(logsData?.logs)) {
+          smsLogs = logsData.logs;
+        }
+      }
+      if (usersRes && usersRes.ok) {
+        const usersData = await usersRes.json().catch(() => null);
+        if (Array.isArray(usersData?.users)) {
+          accounts = usersData.users;
+        }
+      }
+    }
+    const isAdminUser = currentUser?.role === 'admin';
+    return {
+      schemaVersion: 2,
+      appName: 'Nayem Knit Wear Ltd. - IOU Management Portal',
+      exportedAt: new Date().toISOString(),
+      exportedBy: currentUser || { id: 'unknown', name: 'Unknown', role: 'operator' },
+      scope: isAdminUser ? 'all_users' : 'operator_only',
+      sheetConfig,
+      iouRecords: recordsRef.current,
+      smsLogs,
+      operatorAccounts: accounts.map((u) => ({ id: u.id, name: u.name, role: u.role })),
+      employeeDirectory: isAdminUser ? EMPLOYEES : undefined,
+    };
+  }, [authToken, currentUser, operatorAccounts, sheetConfig]);
+
+  const makeBackupFileName = (userId: string) => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    return `Nayem_IOU_Backup_FULL_${userId}_${getTodayISO()}_${hh}${mm}.json`;
+  };
+
+  const handleRequestDriveBackup = () => {
+    if (!currentUser) return;
+    const accessToken = getGoogleAccessToken();
+    if (!accessToken) {
+      setSheetError('Sign in with Google first to save backups to Google Drive.');
+      return;
+    }
+    const isAdminUser = currentUser.role === 'admin';
+    const fileName = makeBackupFileName(currentUser.id);
+    setPendingConfirmation({
+      title: 'Save Full Site Backup to Google Drive?',
+      description: isAdminUser
+        ? `This will upload "${fileName}" into folder "${DRIVE_BACKUP_FOLDER_NAME}" containing all ${recordsRef.current.length} IOU record(s), SMS dispatch logs, operator profiles (no passwords), sheet config, and all ${EMPLOYEES.length} employees.`
+        : `This will upload "${fileName}" into folder "${DRIVE_BACKUP_FOLDER_NAME}" containing your ${recordsRef.current.length} scoped IOU record(s) and SMS logs.`,
+      confirmLabel: 'Upload Full Backup',
+      variant: 'primary',
+      onConfirm: async () => {
+        setConfirmBusy(true);
+        setSheetError(null);
+        setBackupNotice(null);
+        try {
+          const payload = await buildFullSiteBackupPayload();
+          const uploaded = await uploadFullSiteBackupToDrive(fileName, payload, accessToken);
+          await refreshDriveBackups(true);
+          setBackupNotice({
+            type: 'success',
+            text: `Full site backup saved to Google Drive folder "${uploaded.folderName}" (${uploaded.file.name}).`,
+            driveUrl: uploaded.folderLink || uploaded.file.webViewLink,
+          });
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : 'Failed to upload backup to Google Drive.';
+          setSheetError(msg);
+          setBackupNotice({ type: 'error', text: msg });
+        } finally {
+          setConfirmBusy(false);
+          setPendingConfirmation(null);
+        }
+      },
+    });
+  };
+
+  const handleRequestFullBackupAll = () => {
+    if (!currentUser) return;
+    const accessToken = getGoogleAccessToken();
+    if (!accessToken) {
+      setSheetError('Sign in with Google first to run full Drive & Google Sheet backup.');
+      return;
+    }
+    const isAdminUser = currentUser.role === 'admin';
+    const fileName = makeBackupFileName(currentUser.id);
+    const sheetActionDesc = isAdminUser
+      ? sheetConfig
+        ? `update all tabs (IOU_Records, SMS_Logs, Operators, Employees, Summary_Report) in "${sheetConfig.spreadsheetTitle}"`
+        : 'create a new "Nayem Knit Wear Ltd. - IOU Ledger" Google Sheet and populate all backup tabs (IOU_Records, SMS_Logs, Operators, Employees, Summary_Report)'
+      : 'save your scoped records to Google Drive (only Admin can overwrite shared Google Sheet backup tabs)';
+
+    setPendingConfirmation({
+      title: 'Backup All Site Data to Drive & Google Sheet?',
+      description: `This will save "${fileName}" to Google Drive folder "${DRIVE_BACKUP_FOLDER_NAME}" and ${sheetActionDesc}. Passwords and API secrets are never included.`,
+      confirmLabel: 'Backup All Now',
+      variant: 'primary',
+      onConfirm: async () => {
+        setConfirmBusy(true);
+        setDriveBusy(true);
+        setIsSyncingSheet(true);
+        setSheetError(null);
+        setBackupNotice(null);
+        try {
+          const payload = await buildFullSiteBackupPayload();
+
+          // 1. Upload full site JSON backup to Google Drive folder
+          const uploaded = await uploadFullSiteBackupToDrive(fileName, payload, accessToken);
+
+          let sheetUrl: string | undefined;
+          let tabsSummary = '';
+
+          // 2. For Admin: create sheet if needed, then write ALL tabs
+          if (isAdminUser) {
+            let activeCfg = sheetConfig;
+            if (!activeCfg) {
+              activeCfg = await createIOUSpreadsheet(accessToken, payload.iouRecords);
+              setSheetConfig(activeCfg);
+              await persistSheetConfigOnServer(activeCfg);
+            }
+            const result = await backupAllTabsToSheet(
+              activeCfg.spreadsheetId,
+              activeCfg.sheetName,
+              payload,
+              accessToken
+            );
+            sheetUrl = `https://docs.google.com/spreadsheets/d/${activeCfg.spreadsheetId}`;
+            tabsSummary = ` and Google Sheet (${result.updatedTabs.join(', ')})`;
+          }
+
+          await refreshDriveBackups(true);
+          setBackupNotice({
+            type: 'success',
+            text: `All site data backed up to Google Drive ("${uploaded.file.name}")${tabsSummary}.`,
+            driveUrl: uploaded.folderLink || uploaded.file.webViewLink,
+            sheetUrl,
+          });
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : 'Full backup to Drive & Sheet failed.';
+          setSheetError(msg);
+          setBackupNotice({ type: 'error', text: msg });
+        } finally {
+          setConfirmBusy(false);
+          setDriveBusy(false);
+          setIsSyncingSheet(false);
+          setPendingConfirmation(null);
+        }
+      },
+    });
+  };
+
+  const handleRequestRestoreDriveBackup = (file: DriveBackupFile) => {
+    const accessToken = getGoogleAccessToken();
+    if (!accessToken) {
+      setSheetError('Sign in with Google first to restore a Google Drive backup.');
+      return;
+    }
+    setPendingConfirmation({
+      title: 'Restore IOU Records from Google Drive?',
+      description: `This will download "${file.name}" from Google Drive and import its IOU records into your account ledger (matching existing IOU numbers will be updated).`,
+      confirmLabel: 'Restore Backup',
+      variant: 'primary',
+      onConfirm: async () => {
+        setConfirmBusy(true);
+        setDriveBusy(true);
+        setSheetError(null);
+        setBackupNotice(null);
+        try {
+          const restored = await downloadDriveBackupRecords(file.id, accessToken);
+          await handleImportRecords(restored.records);
+          setBackupNotice({
+            type: 'success',
+            text: `Restored ${restored.records.length} IOU record(s) from "${file.name}".`,
+          });
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : 'Failed to restore backup from Google Drive.';
+          setSheetError(msg);
+          setBackupNotice({ type: 'error', text: msg });
+        } finally {
+          setConfirmBusy(false);
+          setDriveBusy(false);
+          setPendingConfirmation(null);
+        }
+      },
+    });
+  };
+
+  const handleRequestDeleteDriveBackup = (file: DriveBackupFile) => {
+    const accessToken = getGoogleAccessToken();
+    if (!accessToken) {
+      setSheetError('Sign in with Google first to manage Google Drive backups.');
+      return;
+    }
+    setPendingConfirmation({
+      title: 'Delete Backup from Google Drive?',
+      description: `This will permanently delete "${file.name}" from your Google Drive.`,
+      confirmLabel: 'Delete Backup',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmBusy(true);
+        setSheetError(null);
+        try {
+          await deleteDriveBackupFile(file.id, accessToken);
+          await refreshDriveBackups(true);
+        } catch (err) {
+          setSheetError(
+            err instanceof Error ? err.message : 'Failed to delete backup from Google Drive.'
+          );
+        } finally {
+          setConfirmBusy(false);
+          setPendingConfirmation(null);
+        }
+      },
+    });
   };
 
   const handleCreateNewSheet = async () => {
@@ -556,27 +859,32 @@ export default function App() {
       recordsRef.current = updatedRecords;
       setRecords(updatedRecords);
 
-      // Sync ONLY this row to Google Sheets (operators never read or overwrite other users' rows)
+      // Sync ONLY this row to Google Sheets & Firestore
       const accessToken = getGoogleAccessToken();
-      if (accessToken && sheetConfig) {
-        if (existingIdx >= 0) {
-          updateSingleRecordInSheet(
-            sheetConfig.spreadsheetId,
-            sheetConfig.sheetName,
-            savedRecord,
-            accessToken
-          ).catch((err) => {
-            setSheetError(err instanceof Error ? err.message : 'Google Sheets row update failed.');
-          });
-        } else {
-          appendRecordToSheet(
-            sheetConfig.spreadsheetId,
-            sheetConfig.sheetName,
-            savedRecord,
-            accessToken
-          ).catch((err) => {
-            setSheetError(err instanceof Error ? err.message : 'Google Sheets append failed.');
-          });
+      if (accessToken) {
+        saveIouToFirestore(savedRecord).catch(() => {
+          // Non-blocking Firestore mirror
+        });
+        if (sheetConfig) {
+          if (existingIdx >= 0) {
+            updateSingleRecordInSheet(
+              sheetConfig.spreadsheetId,
+              sheetConfig.sheetName,
+              savedRecord,
+              accessToken
+            ).catch((err) => {
+              setSheetError(err instanceof Error ? err.message : 'Google Sheets row update failed.');
+            });
+          } else {
+            appendRecordToSheet(
+              sheetConfig.spreadsheetId,
+              sheetConfig.sheetName,
+              savedRecord,
+              accessToken
+            ).catch((err) => {
+              setSheetError(err instanceof Error ? err.message : 'Google Sheets append failed.');
+            });
+          }
         }
       }
 
@@ -737,6 +1045,11 @@ export default function App() {
       );
       recordsRef.current = nextRecords;
       setRecords(nextRecords);
+      if (getGoogleAccessToken()) {
+        saveIouToFirestore(updated).catch(() => {
+          // Non-blocking Firestore status sync
+        });
+      }
       return updated;
     };
 
@@ -799,6 +1112,11 @@ export default function App() {
       if (data.nextSeq) {
         setNextSeq(Number(data.nextSeq));
         setIouNumber(formatIOUNumber(Number(data.nextSeq)));
+      }
+      if (getGoogleAccessToken()) {
+        deleteIouFromFirestore(targetIou).catch(() => {
+          // Non-blocking Firestore delete mirror
+        });
       }
       return nextRecords;
     };
@@ -996,6 +1314,7 @@ export default function App() {
     setItems([createBlankItem()]);
     setSheetConfig(null);
     setSheetError(null);
+    setDriveBackups([]);
     setPreparedBy('');
     setLastSavedMessage(null);
     setLastSmsResult(null);
@@ -1015,34 +1334,36 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-100/75 text-slate-900">
       {/* 3-Zone Top Bar Contract */}
-      <header className="no-print bg-white border-b border-slate-200">
+      <header className="no-print bg-white border-b border-slate-200/90 shadow-xs">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={() => setActiveView('dashboard')}
-            className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
           >
             <img
               src="/assets/company-logo.png"
               alt="Nayem Knit Wear Ltd. Logo"
               referrerPolicy="no-referrer"
-              className="h-7 w-auto object-contain shrink-0"
+              className="h-8 w-auto object-contain shrink-0"
             />
-            <span>Nayem Knit Wear Ltd.</span>
+            <span className="bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-800 bg-clip-text text-transparent">
+              Nayem Knit Wear Ltd.
+            </span>
           </button>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium h-full">
             {navItems.map((nav) => (
               <button
                 key={nav.id}
                 type="button"
                 onClick={() => setActiveView(nav.id)}
-                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 cursor-pointer ${
+                className={`h-full px-1 inline-flex items-center transition-colors whitespace-nowrap shrink-0 border-b-2 cursor-pointer ${
                   activeView === nav.id
-                    ? 'text-slate-900 border-slate-900 font-semibold'
-                    : 'text-slate-500 border-transparent hover:text-slate-900'
+                    ? 'text-indigo-700 border-indigo-600 font-semibold'
+                    : 'text-slate-600 border-transparent hover:text-indigo-700 hover:border-indigo-200'
                 }`}
               >
                 {nav.label}
@@ -1054,7 +1375,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleHeaderPrintIOU}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-indigo-700 hover:to-blue-700 rounded-md shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               Print IOU
@@ -1063,7 +1384,7 @@ export default function App() {
         </div>
 
         {/* Mobile Secondary Nav */}
-        <div className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-4 overflow-x-auto text-xs font-medium">
+        <div className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-5 overflow-x-auto text-xs font-medium bg-slate-50/60">
           {navItems.map((nav) => (
             <button
               key={nav.id}
@@ -1071,8 +1392,8 @@ export default function App() {
               onClick={() => setActiveView(nav.id)}
               className={`py-1 whitespace-nowrap shrink-0 border-b-2 ${
                 activeView === nav.id
-                  ? 'text-slate-900 border-slate-900 font-semibold'
-                  : 'text-slate-500 border-transparent'
+                  ? 'text-indigo-700 border-indigo-600 font-semibold'
+                  : 'text-slate-600 border-transparent'
               }`}
             >
               {nav.label}
@@ -1094,12 +1415,20 @@ export default function App() {
 
       {/* Google Sheets Prompt / Status Bar */}
       {(!googleConnected || !sheetConfig || sheetError) && (
-        <div className="no-print bg-indigo-50 border-b border-indigo-200 px-4 sm:px-6 py-2.5">
+        <div
+          className={`no-print border-b px-4 sm:px-6 py-2.5 ${
+            sheetError
+              ? 'bg-gradient-to-r from-rose-50 via-rose-50/90 to-orange-50/70 border-rose-200'
+              : 'bg-gradient-to-r from-indigo-50 via-sky-50/90 to-emerald-50/70 border-indigo-200/80'
+          }`}
+        >
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-indigo-950">
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
+            <div className="flex items-center gap-2 text-indigo-950 min-w-0">
+              <FileSpreadsheet
+                className={`w-4 h-4 shrink-0 ${sheetError ? 'text-rose-600' : 'text-emerald-600'}`}
+              />
               {sheetError ? (
-                <span className="text-rose-800 font-medium">{sheetError}</span>
+                <span className="text-rose-800 font-semibold truncate">{sheetError}</span>
               ) : currentUser.role !== 'admin' && !sheetConfig ? (
                 <span>
                   Waiting for Admin to link the Google Spreadsheet. Your issued IOUs remain private
@@ -1123,7 +1452,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handlePullFromSheet()}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-300 rounded font-medium text-indigo-800 hover:bg-indigo-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-300 rounded-md font-medium text-indigo-700 hover:bg-indigo-50 cursor-pointer whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
                   Retry Sync
@@ -1132,7 +1461,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSheetModalOpen(true)}
-                className="px-3 py-1.5 bg-slate-900 text-white font-semibold rounded hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-md shadow-xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 {currentUser.role !== 'admin' && !sheetConfig
                   ? 'Account & SMS'
@@ -1209,13 +1538,15 @@ export default function App() {
             onPrintNow={handlePrintNow}
             onLoadLastRecord={handleLoadLastRecord}
             lastSavedMessage={lastSavedMessage}
+            googleConnected={googleConnected}
+            onLookupGoogleContacts={handleLookupGoogleContacts}
           />
         )}
 
         {activeView === 'summary' && <SummaryView records={records} currentUser={currentUser} />}
       </main>
 
-      {/* Google Sheets & 3-User Account Modal */}
+      {/* Google Sheets, Drive, Firestore & 3-User Account Modal */}
       <WorkspaceSheetModal
         isOpen={sheetModalOpen}
         onClose={() => setSheetModalOpen(false)}
@@ -1234,6 +1565,16 @@ export default function App() {
         onRequestPushToSheet={handleRequestPushToSheet}
         onOperatorLogout={handleOperatorLogout}
         onAccountsUpdated={setOperatorAccounts}
+        firebaseProjectId={FIREBASE_PROJECT_ID}
+        driveBackups={driveBackups}
+        driveBusy={driveBusy}
+        backupNotice={backupNotice}
+        onDismissBackupNotice={() => setBackupNotice(null)}
+        onRefreshDriveBackups={() => refreshDriveBackups(false)}
+        onRequestDriveBackup={handleRequestDriveBackup}
+        onRequestFullBackupAll={handleRequestFullBackupAll}
+        onRequestRestoreDriveBackup={handleRequestRestoreDriveBackup}
+        onRequestDeleteDriveBackup={handleRequestDeleteDriveBackup}
       />
 
       {/* Explicit Confirmation Dialog for Mutating/Destructive Google Sheets Operations */}

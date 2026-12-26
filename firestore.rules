@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'acc2022nkl@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'linkedOperatorId', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['admin', 'operator'] &&
+        (!('linkedOperatorId' in data) || (data.linkedOperatorId is string && data.linkedOperatorId.size() <= 64 && data.linkedOperatorId.matches('^[a-zA-Z0-9._\\-]+$'))) &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidIouVoucher(data) {
+      return data.keys().hasAll([
+          'iouNumber', 'date', 'employeeId', 'employeeName', 'items',
+          'totalAmount', 'amountInWords', 'status', 'issuedBy', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'iouNumber', 'date', 'employeeId', 'employeeName', 'employeeMobile',
+          'position', 'section', 'items', 'totalAmount', 'amountInWords',
+          'status', 'redeemedDate', 'issuedBy', 'preparedBy', 'smsStatus',
+          'smsNote', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.iouNumber is string && data.iouNumber.size() >= 3 && data.iouNumber.size() <= 32 && data.iouNumber.matches('^[A-Za-z0-9_\\-]+$') &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 32 &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120 &&
+        (!('employeeMobile' in data) || (data.employeeMobile is string && data.employeeMobile.size() <= 20)) &&
+        (!('position' in data) || (data.position is string && data.position.size() <= 120)) &&
+        (!('section' in data) || (data.section is string && data.section.size() <= 120)) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 5 &&
+        data.items[0] is map &&
+        data.items[0].keys().hasAll(['sl', 'purpose', 'amount']) &&
+        data.items[0].keys().hasOnly(['sl', 'purpose', 'amount']) &&
+        data.items[0].sl is number &&
+        data.items[0].purpose is string && data.items[0].purpose.size() >= 1 && data.items[0].purpose.size() <= 200 &&
+        data.items[0].amount is number && data.items[0].amount > 0 &&
+        data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 100000000 &&
+        data.amountInWords is string && data.amountInWords.size() >= 1 && data.amountInWords.size() <= 300 &&
+        data.status in ['pending', 'redeemed'] &&
+        (!('redeemedDate' in data) || (data.redeemedDate is string && data.redeemedDate.size() == 10 && data.redeemedDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        data.issuedBy is string && data.issuedBy.size() >= 1 && data.issuedBy.size() <= 64 &&
+        (!('preparedBy' in data) || (data.preparedBy is string && data.preparedBy.size() <= 120)) &&
+        (!('smsStatus' in data) || data.smsStatus in ['sent', 'failed', 'skipped', 'not_configured']) &&
+        (!('smsNote' in data) || (data.smsNote is string && data.smsNote.size() <= 300)) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidWorkspaceConfig(data) {
+      return data.keys().hasAll(['spreadsheetId', 'spreadsheetTitle', 'sheetName', 'updatedByUid', 'updatedAt']) &&
+        data.keys().hasOnly(['spreadsheetId', 'spreadsheetTitle', 'sheetName', 'updatedByUid', 'updatedAt']) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 10 && data.spreadsheetId.size() <= 128 && data.spreadsheetId.matches('^[A-Za-z0-9_\\-]+$') &&
+        data.spreadsheetTitle is string && data.spreadsheetTitle.size() >= 1 && data.spreadsheetTitle.size() <= 160 &&
+        data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 100 &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 && data.updatedByUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.grantedAt is timestamp && data.grantedAt == request.time;
+    }
+
+    // Private operator profile records (strictly owner or Admin read/write)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().uid == request.auth.uid &&
+        (isAdmin() || incoming().role == 'operator');
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'linkedOperatorId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // IOU Vouchers (strictly scoped to ownerUid or Admin; settled vouchers locked against non-admin edits)
+    match /ious/{iouId} {
+      allow get: if isValidId(iouId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(iouId) &&
+        isValidIouVoucher(incoming()) &&
+        incoming().iouNumber == iouId &&
+        incoming().createdAt == request.time &&
+        (incoming().ownerUid == request.auth.uid || isAdmin());
+      allow update: if isVerifiedUser() &&
+        isValidId(iouId) &&
+        isValidIouVoucher(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().iouNumber == existing().iouNumber &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status != 'redeemed' &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'redeemedDate', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['smsStatus', 'smsNote', 'employeeMobile', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'date', 'employeeId', 'employeeName', 'employeeMobile',
+                'position', 'section', 'items', 'totalAmount',
+                'amountInWords', 'preparedBy', 'smsStatus', 'smsNote', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() &&
+        isValidId(iouId) &&
+        (isAdmin() || (existing().ownerUid == request.auth.uid && existing().status != 'redeemed'));
+    }
+
+    // Shared workspace settings (Admin-only write; verified users read)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isVerifiedUser();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidWorkspaceConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid;
+      allow update: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidWorkspaceConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId', 'spreadsheetTitle', 'sheetName', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() && isValidAdminRole(incoming()) && incoming().uid == userId;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

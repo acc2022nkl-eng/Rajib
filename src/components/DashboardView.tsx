@@ -49,14 +49,25 @@ interface DashboardViewProps {
 type StatusFilter = 'all' | 'pending' | 'redeemed' | 'overdue' | 'aging-0-2' | 'aging-3-5';
 
 const DEPT_COLORS = [
-  '#4F46E5', // Indigo
-  '#0EA5E9', // Sky Blue
-  '#10B981', // Emerald
-  '#F59E0B', // Amber
-  '#8B5CF6', // Violet
-  '#EC4899', // Pink
-  '#14B8A6', // Teal
-  '#F97316', // Orange
+  '#4F46E5', // Royal Indigo
+  '#0284C7', // Cerulean Blue
+  '#059669', // Emerald
+  '#D97706', // Amber
+  '#7C3AED', // Deep Violet
+  '#DB2777', // Magenta Rose
+  '#0D9488', // Teal
+  '#EA580C', // Burnt Orange
+];
+
+const DEPT_GRADIENTS = [
+  'linear-gradient(90deg, #4F46E5 0%, #2563EB 100%)',
+  'linear-gradient(90deg, #0284C7 0%, #06B6D4 100%)',
+  'linear-gradient(90deg, #059669 0%, #14B8A6 100%)',
+  'linear-gradient(90deg, #D97706 0%, #F59E0B 100%)',
+  'linear-gradient(90deg, #7C3AED 0%, #9333EA 100%)',
+  'linear-gradient(90deg, #DB2777 0%, #F43F5E 100%)',
+  'linear-gradient(90deg, #0D9488 0%, #10B981 100%)',
+  'linear-gradient(90deg, #EA580C 0%, #F97316 100%)',
 ];
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -307,8 +318,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         sub: 'Due Soon',
         count: 0,
         amount: 0,
-        color: '#F59E0B',
-        barBg: 'bg-amber-500',
+        color: '#D97706',
+        barBg: 'bg-gradient-to-r from-amber-500 to-orange-500',
       },
       {
         id: 'overdue' as StatusFilter,
@@ -316,8 +327,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         sub: 'Overdue',
         count: 0,
         amount: 0,
-        color: '#F43F5E',
-        barBg: 'bg-rose-500',
+        color: '#E11D48',
+        barBg: 'bg-gradient-to-r from-rose-500 to-red-600',
       },
       {
         id: 'redeemed' as StatusFilter,
@@ -325,8 +336,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         sub: 'Cleared',
         count: 0,
         amount: 0,
-        color: '#10B981',
-        barBg: 'bg-emerald-500',
+        color: '#059669',
+        barBg: 'bg-gradient-to-r from-emerald-500 to-teal-500',
       },
     ];
 
@@ -528,16 +539,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [cumulativeSeries, plotH, plotW]);
 
   return (
-    <div className="no-print max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
-      {/* Page Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
+    <div className="no-print max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* Executive Page Header Banner */}
+      <div className="rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white p-5 sm:p-6 shadow-sm border border-indigo-900/50 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             {isAdmin && effectiveDashboardUserId === 'ALL'
               ? 'IOU Operations Dashboard — All Users'
               : `${activeScopeAccount?.name || effectiveDashboardUserId} — Personal Dashboard`}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs sm:text-[13px] text-indigo-100/85 mt-1">
             {isAdmin
               ? effectiveDashboardUserId === 'ALL'
                 ? 'Combined cash-advance analytics across all 3 operators, 5-working-day aging compliance, and batch 2-up printing'
@@ -545,12 +556,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               : `Private workspace for ${currentUser.id} · Only you and Admin can view or modify your issued IOUs`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {selectedForPair.length === 2 && (
             <button
               type="button"
               onClick={() => onPairTwoRecordsForPrint(selectedForPair[0], selectedForPair[1])}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-md shadow-xs transition-colors whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               Print 2-Up ({selectedForPair[0]} + {selectedForPair[1]})
@@ -560,7 +571,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={onOpenAccountModal}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-100 bg-white/10 border border-white/20 hover:bg-white/20 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
             Change Password
@@ -569,14 +580,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={handleBackupJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-100 bg-white/10 border border-white/20 hover:bg-white/20 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Backup JSON
           </button>
 
           {isAdmin && (
-            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-100 bg-white/10 border border-white/20 hover:bg-white/20 rounded-md transition-colors whitespace-nowrap cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               Restore
               <input type="file" accept=".json" onChange={handleRestoreJson} className="hidden" />
@@ -587,14 +598,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-rose-700 border border-slate-200 bg-white rounded-md hover:bg-rose-50 transition-colors whitespace-nowrap cursor-pointer"
+              className="px-3 py-2 text-xs font-medium text-rose-200 hover:text-white border border-rose-400/30 bg-rose-500/15 hover:bg-rose-500/30 rounded-md transition-colors whitespace-nowrap cursor-pointer"
             >
               {isAdmin ? 'Clear Ledger' : 'Clear My Ledger'}
             </button>
           )}
           {confirmClear && (
-            <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-md text-xs">
-              <span className="text-rose-800 font-medium">
+            <div className="flex items-center gap-2 bg-rose-950/80 border border-rose-400/50 px-3 py-1.5 rounded-md text-xs">
+              <span className="text-rose-100 font-medium">
                 {isAdmin ? 'Clear all?' : 'Clear your slips?'}
               </span>
               <button
@@ -603,14 +614,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClearAllRecords();
                   setConfirmClear(false);
                 }}
-                className="font-semibold text-rose-700 underline cursor-pointer"
+                className="font-semibold text-rose-300 underline cursor-pointer"
               >
                 Confirm
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
-                className="text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="text-slate-300 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -619,7 +630,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={onNewIou}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 rounded-md shadow-sm transition-all whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             New IOU Slip
@@ -629,23 +640,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Separate User Dashboard Switcher (Admin only) */}
       {isAdmin && (
-        <div className="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-600 px-1 shrink-0">
-            <Users className="w-4 h-4 text-indigo-600" />
-            <span className="font-semibold text-slate-800">User Dashboard View:</span>
+        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-slate-700 px-2 shrink-0">
+            <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </span>
+            <span className="font-semibold text-slate-900">User Dashboard View:</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-md">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/90 p-1 rounded-lg">
             <button
               type="button"
               onClick={() => onSelectDashboardUser('ALL')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                 effectiveDashboardUserId === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                  : 'text-slate-600 hover:text-indigo-700 hover:bg-white/70'
               }`}
             >
               <span>All Users (Combined)</span>
-              <span className="font-mono-num text-[11px] text-slate-400">({records.length})</span>
+              <span
+                className={`font-mono-num text-[11px] ${
+                  effectiveDashboardUserId === 'ALL' ? 'text-indigo-200' : 'text-slate-400'
+                }`}
+              >
+                ({records.length})
+              </span>
             </button>
 
             {accountsList.map((acc) => {
@@ -662,15 +681,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   key={acc.id}
                   type="button"
                   onClick={() => onSelectDashboardUser(acc.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                     isSelected
-                      ? 'bg-white text-indigo-700 shadow-xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-indigo-700 hover:bg-white/70'
                   }`}
                 >
                   <UserCheck className="w-3.5 h-3.5" />
                   <span>{isMe ? `My Dashboard (${acc.id})` : acc.id}</span>
-                  <span className="font-mono-num text-[11px] text-slate-400">({userCount})</span>
+                  <span
+                    className={`font-mono-num text-[11px] ${
+                      isSelected ? 'text-indigo-200' : 'text-slate-400'
+                    }`}
+                  >
+                    ({userCount})
+                  </span>
                 </button>
               );
             })}
@@ -751,74 +776,86 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* Standard 4-Column KPI Row */}
+      {/* Standard Colorful 4-Column KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-lg p-4 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-white via-white to-indigo-50/80 border border-indigo-200/70 border-t-2 border-t-indigo-600 rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-slate-500">Total Issued Advances</div>
-            <div className="text-2xl font-bold font-mono-num text-slate-900 mt-1.5">
+            <div className="text-xs font-semibold text-indigo-900/75">Total Issued Advances</div>
+            <div className="text-2xl font-bold font-mono-num text-indigo-950 mt-2">
               Tk. {formatTaka(metrics.totalAmount)}
             </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
+            <div className="text-xs text-slate-600 mt-1.5 font-mono-num">
               {metrics.totalCount} total voucher{metrics.totalCount === 1 ? '' : 's'}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-sm flex items-center justify-center shrink-0">
             <Banknote className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-white via-white to-amber-50/85 border border-amber-200/75 border-t-2 border-t-amber-500 rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-slate-500">Pending Redemption</div>
-            <div className="text-2xl font-bold font-mono-num text-amber-600 mt-1.5">
+            <div className="text-xs font-semibold text-amber-900/80">Pending Redemption</div>
+            <div className="text-2xl font-bold font-mono-num text-amber-600 mt-2">
               Tk. {formatTaka(metrics.totalPendingAmount)}
             </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
+            <div className="text-xs text-slate-600 mt-1.5 font-mono-num">
               {metrics.pendingCount} open advance{metrics.pendingCount === 1 ? '' : 's'}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-white via-white to-emerald-50/85 border border-emerald-200/75 border-t-2 border-t-emerald-500 rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-slate-500">Redeemed / Settled</div>
-            <div className="text-2xl font-bold font-mono-num text-emerald-600 mt-1.5">
+            <div className="text-xs font-semibold text-emerald-900/80">Redeemed / Settled</div>
+            <div className="text-2xl font-bold font-mono-num text-emerald-600 mt-2">
               Tk. {formatTaka(metrics.redeemedAmount)}
             </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
+            <div className="text-xs text-slate-600 mt-1.5 font-mono-num">
               {metrics.redeemedCount} cleared · {metrics.settlementRate}% rate
             </div>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 flex items-start justify-between gap-3">
+        <div
+          className={`rounded-xl p-5 shadow-xs flex items-start justify-between gap-3 border border-t-2 ${
+            metrics.overdueCount > 0
+              ? 'bg-gradient-to-br from-white via-white to-rose-50/90 border-rose-200/80 border-t-rose-600'
+              : 'bg-gradient-to-br from-white via-white to-sky-50/80 border-sky-200/75 border-t-sky-500'
+          }`}
+        >
           <div>
-            <div className="text-xs font-medium text-slate-500">Overdue (&gt; 5 Working Days)</div>
             <div
-              className={`text-2xl font-bold font-mono-num mt-1.5 ${
-                metrics.overdueCount > 0 ? 'text-rose-600' : 'text-slate-900'
+              className={`text-xs font-semibold ${
+                metrics.overdueCount > 0 ? 'text-rose-900/80' : 'text-sky-900/80'
+              }`}
+            >
+              Overdue (&gt; 5 Working Days)
+            </div>
+            <div
+              className={`text-2xl font-bold font-mono-num mt-2 ${
+                metrics.overdueCount > 0 ? 'text-rose-600' : 'text-sky-700'
               }`}
             >
               {metrics.overdueCount}
             </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
+            <div className="text-xs text-slate-600 mt-1.5 font-mono-num">
               {metrics.overdueCount > 0
                 ? `Tk. ${formatTaka(metrics.overdueAmount)} due`
                 : 'Within 5-day policy'}
             </div>
           </div>
           <div
-            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+            className={`w-11 h-11 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0 ${
               metrics.overdueCount > 0
-                ? 'bg-rose-50 text-rose-600'
-                : 'bg-slate-100 text-slate-600'
+                ? 'bg-gradient-to-br from-rose-500 to-red-600'
+                : 'bg-gradient-to-br from-sky-500 to-cyan-600'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
@@ -829,29 +866,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Primary Diagrams Row 1 (3 Panels) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Diagram 1: Settlement Mix Donut */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 flex flex-col justify-between">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-semibold text-slate-900">Settlement &amp; Compliance Mix</h2>
+            <h2 className="text-sm font-bold text-slate-900">Settlement &amp; Compliance Mix</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Share of total cash disbursed by redemption status
             </p>
           </div>
 
           {metrics.totalAmount <= 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               No IOU values recorded yet
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 py-4">
               <div className="relative w-36 h-36 shrink-0">
-                <svg viewBox="0 0 144 144" className="w-full h-full -rotate-90">
+                <svg viewBox="0 0 144 144" className="w-full h-full -rotate-90 drop-shadow-xs">
                   <circle
                     cx="72"
                     cy="72"
                     r={donutSegments.radius}
                     fill="none"
-                    stroke="#F1F5F9"
-                    strokeWidth="18"
+                    stroke="#EEF2F6"
+                    strokeWidth="20"
                   />
                   {donutSegments.segments.map((seg) => (
                     <circle
@@ -861,7 +898,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       r={donutSegments.radius}
                       fill="none"
                       stroke={seg.color}
-                      strokeWidth="18"
+                      strokeWidth="20"
                       strokeDasharray={seg.dashArray}
                       strokeDashoffset={seg.dashOffset}
                       className="transition-all duration-300"
@@ -869,32 +906,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ))}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-xl font-bold font-mono-num text-slate-900">
+                  <span className="text-2xl font-bold font-mono-num text-slate-900">
                     {metrics.settlementRate}%
                   </span>
-                  <span className="text-[10px] font-medium text-slate-500">Settled</span>
+                  <span className="text-[11px] font-medium text-slate-500">Settled</span>
                 </div>
               </div>
 
-              <div className="flex-1 w-full space-y-2.5 text-xs">
+              <div className="flex-1 w-full space-y-2 text-xs">
                 {[
                   {
                     label: 'Redeemed',
                     amount: metrics.redeemedAmount,
                     color: 'bg-emerald-500',
                     textColor: 'text-emerald-700',
+                    rowBg: 'bg-emerald-50/70',
                   },
                   {
                     label: 'Pending (<= 5d)',
                     amount: metrics.pendingWithinLimitAmount,
                     color: 'bg-amber-500',
                     textColor: 'text-amber-700',
+                    rowBg: 'bg-amber-50/70',
                   },
                   {
                     label: 'Overdue (> 5d)',
                     amount: metrics.overdueAmount,
                     color: 'bg-rose-500',
                     textColor: 'text-rose-700',
+                    rowBg: 'bg-rose-50/70',
                   },
                 ].map((item) => {
                   const pct =
@@ -902,16 +942,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       ? Math.round((item.amount / metrics.totalAmount) * 100)
                       : 0;
                   return (
-                    <div key={item.label} className="flex items-center justify-between gap-2">
+                    <div
+                      key={item.label}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg ${item.rowBg}`}
+                    >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${item.color}`} />
-                        <span className="text-slate-700 truncate">{item.label}</span>
+                        <span className="font-medium text-slate-800 truncate">{item.label}</span>
                       </div>
                       <div className="font-mono-num text-right shrink-0">
-                        <span className={`font-semibold ${item.textColor}`}>
+                        <span className={`font-bold ${item.textColor}`}>
                           Tk. {formatTaka(item.amount)}
                         </span>
-                        <span className="text-slate-400 ml-1">({pct}%)</span>
+                        <span className="text-slate-500 ml-1">({pct}%)</span>
                       </div>
                     </div>
                   );
@@ -922,55 +965,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Diagram 2: Cumulative Disbursed vs Settled Trend Area Graph */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 flex flex-col justify-between">
           <div className="border-b border-slate-100 pb-3 flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Cumulative Cash Flow Trend</h2>
+              <h2 className="text-sm font-bold text-slate-900">Cumulative Cash Flow Trend</h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Disbursed vs. settled trajectory across dates
               </p>
             </div>
-            <div className="flex items-center gap-2.5 text-[10px] text-slate-500 shrink-0">
+            <div className="flex items-center gap-2.5 text-[11px] font-medium text-slate-600 shrink-0">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-indigo-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-indigo-600" />
                 Issued
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-emerald-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
                 Settled
               </span>
             </div>
           </div>
 
           {trendCoords.coords.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               Issue IOUs to track cumulative cash flow
             </div>
           ) : (
             <div className="pt-4 space-y-2">
-              <div className="relative">
+              <div className="relative bg-slate-50/70 border border-slate-100 rounded-lg p-2">
                 <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-36 overflow-visible">
                   <defs>
                     <linearGradient id="issuedAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6366F1" stopOpacity="0.28" />
-                      <stop offset="100%" stopColor="#6366F1" stopOpacity="0.02" />
+                      <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.34" />
+                      <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.03" />
                     </linearGradient>
                   </defs>
 
-                  {/* Horizontal Grid Lines */}
+                  {/* Horizontal Grid Lines + Value Labels */}
                   {[0.25, 0.5, 0.75, 1].map((step) => {
                     const y = padY + plotH - step * plotH;
+                    const val = Math.round(cumulativeSeries.maxY * step);
                     return (
-                      <line
-                        key={step}
-                        x1={padX}
-                        x2={chartW - padX}
-                        y1={y}
-                        y2={y}
-                        stroke="#E2E8F0"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
-                      />
+                      <g key={step}>
+                        <line
+                          x1={padX}
+                          x2={chartW - padX}
+                          y1={y}
+                          y2={y}
+                          stroke="#CBD5E1"
+                          strokeDasharray="3 3"
+                          strokeWidth="1"
+                        />
+                        {(step === 0.5 || step === 1) && (
+                          <text
+                            x={padX}
+                            y={y - 3}
+                            fontSize="9"
+                            fill="#64748B"
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            {val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}
+                          </text>
+                        )}
+                      </g>
                     );
                   })}
 
@@ -980,8 +1036,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     x2={chartW - padX}
                     y1={padY + plotH}
                     y2={padY + plotH}
-                    stroke="#CBD5E1"
-                    strokeWidth="1"
+                    stroke="#94A3B8"
+                    strokeWidth="1.2"
                   />
 
                   {trendCoords.coords.length > 1 && (
@@ -990,15 +1046,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <polyline
                         fill="none"
                         stroke="#4F46E5"
-                        strokeWidth="2.5"
+                        strokeWidth="2.75"
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         points={trendCoords.issuedPts}
                       />
                       <polyline
                         fill="none"
-                        stroke="#10B981"
-                        strokeWidth="2.5"
+                        stroke="#059669"
+                        strokeWidth="2.75"
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         points={trendCoords.settledPts}
@@ -1013,14 +1069,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onMouseLeave={() => setHoveredTrendIdx(null)}
                       className="cursor-pointer"
                     >
-                      <circle cx={pt.x} cy={pt.yIssued} r="4.5" fill="#4F46E5" stroke="#fff" strokeWidth="1.5" />
-                      <circle cx={pt.x} cy={pt.ySettled} r="4.5" fill="#10B981" stroke="#fff" strokeWidth="1.5" />
+                      <circle cx={pt.x} cy={pt.yIssued} r="5.5" fill="#4F46E5" stroke="#fff" strokeWidth="2" />
+                      <circle cx={pt.x} cy={pt.ySettled} r="5.5" fill="#059669" stroke="#fff" strokeWidth="2" />
                     </g>
                   ))}
                 </svg>
 
                 {hoveredTrendIdx !== null && trendCoords.coords[hoveredTrendIdx] && (
-                  <div className="mt-1 px-2.5 py-1.5 bg-slate-900 text-white rounded text-[11px] font-mono-num flex items-center justify-between">
+                  <div className="mt-1.5 px-2.5 py-1.5 bg-slate-900 text-white rounded-md text-[11px] font-mono-num flex items-center justify-between">
                     <span>{trendCoords.coords[hoveredTrendIdx].date}</span>
                     <span>
                       Issued Tk. {formatTaka(trendCoords.coords[hoveredTrendIdx].cumIssued)} · Settled Tk.{' '}
@@ -1030,7 +1086,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-[10px] font-mono-num text-slate-400 px-2">
+              <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-500 px-1">
                 <span>{trendCoords.coords[0]?.date}</span>
                 <span>
                   {trendCoords.coords.length > 1
@@ -1043,46 +1099,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Diagram 3: Voucher Amount Column Bar Diagram */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 flex flex-col justify-between">
           <div className="border-b border-slate-100 pb-3 flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Recent IOU Amount Diagram</h2>
+              <h2 className="text-sm font-bold text-slate-900">Recent IOU Amount Diagram</h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Latest {recentTrendBars.items.length} slips by value &amp; state
               </p>
             </div>
-            <div className="flex items-center gap-2 text-[10px] text-slate-500 shrink-0">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600 shrink-0">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-emerald-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
                 Settled
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-indigo-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-indigo-600" />
                 Open
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-rose-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
                 Due
               </span>
             </div>
           </div>
 
           {recentTrendBars.items.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               Issue IOUs to view voucher bar diagram
             </div>
           ) : (
-            <div className="pt-5 pb-1">
-              <div className="h-36 flex items-end justify-between gap-2 border-b border-slate-200 pb-2 px-1">
+            <div className="pt-4 pb-1">
+              <div className="h-40 flex items-end justify-between gap-2 bg-slate-50/70 border border-slate-100 rounded-lg px-3 pt-6 pb-2">
                 {recentTrendBars.items.map((rec) => {
-                  const pct = Math.max(10, Math.round((rec.totalAmount / recentTrendBars.maxVal) * 100));
+                  const pct = Math.max(12, Math.round((rec.totalAmount / recentTrendBars.maxVal) * 100));
                   const overdue = isOverdueIOU(rec);
                   const barColor =
                     rec.status === 'redeemed'
-                      ? 'bg-emerald-500 hover:bg-emerald-600'
+                      ? 'bg-gradient-to-t from-emerald-600 to-teal-400 hover:brightness-105'
                       : overdue
-                        ? 'bg-rose-500 hover:bg-rose-600'
-                        : 'bg-indigo-500 hover:bg-indigo-600';
+                        ? 'bg-gradient-to-t from-rose-600 to-red-400 hover:brightness-105'
+                        : 'bg-gradient-to-t from-indigo-700 to-blue-500 hover:brightness-105';
                   const isHovered = hoveredBarIou === rec.iouNumber;
 
                   return (
@@ -1095,28 +1151,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       title={`Click to load ${rec.iouNumber} (${rec.employeeName})`}
                     >
                       {isHovered && (
-                        <div className="absolute -top-8 z-20 px-2 py-1 bg-slate-900 text-white text-[10px] font-mono-num rounded whitespace-nowrap shadow-md pointer-events-none">
+                        <div className="absolute -top-7 z-20 px-2 py-1 bg-slate-900 text-white text-[10px] font-mono-num rounded whitespace-nowrap shadow-md pointer-events-none">
                           Tk. {formatTaka(rec.totalAmount)}
                         </div>
                       )}
-                      <div className="text-[10px] font-mono-num text-slate-500 mb-1 truncate max-w-full">
+                      <div className="text-[11px] font-mono-num font-bold text-slate-700 mb-1 truncate max-w-full">
                         {rec.totalAmount >= 1000
                           ? `${(rec.totalAmount / 1000).toFixed(1)}k`
                           : rec.totalAmount}
                       </div>
                       <div
-                        className={`w-full max-w-[34px] rounded-t-md transition-all duration-200 ${barColor}`}
+                        className={`w-full max-w-[44px] rounded-t-md shadow-xs transition-all duration-200 ${barColor}`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
+              <div className="flex items-center justify-between gap-2 pt-2 px-3">
                 {recentTrendBars.items.map((rec) => (
                   <div
                     key={rec.iouNumber}
-                    className="flex-1 text-center text-[10px] font-mono-num text-slate-500 truncate"
+                    className="flex-1 text-center text-[11px] font-mono-num font-semibold text-indigo-700 truncate"
                     title={rec.iouNumber}
                   >
                     #{rec.iouNumber.replace('IOU-00', '')}
@@ -1131,15 +1187,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Secondary Diagrams Row 2 (3 Panels: Aging Buckets + Department Bars + Top Borrowers) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Diagram 4: Interactive 5-Day Aging & Policy Histogram */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 space-y-4">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-semibold text-slate-900">5-Day Policy Aging Breakdown</h2>
+            <h2 className="text-sm font-bold text-slate-900">5-Day Policy Aging Breakdown</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Click any bucket to filter the register below
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {agingBuckets.buckets.map((bucket) => {
               const widthPct =
                 bucket.amount > 0
@@ -1151,26 +1207,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   key={bucket.id}
                   type="button"
                   onClick={() => setStatusFilter(isSelected ? 'all' : bucket.id)}
-                  className={`w-full text-left p-2 rounded-md border transition-colors cursor-pointer ${
+                  className={`w-full text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-slate-900 bg-slate-50'
-                      : 'border-transparent hover:bg-slate-50'
+                      ? 'border-indigo-500 bg-indigo-50/70 shadow-xs'
+                      : 'border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-200'
                   }`}
                 >
-                  <div className="flex items-baseline justify-between text-xs gap-2 mb-1">
+                  <div className="flex items-baseline justify-between text-xs gap-2 mb-1.5">
                     <div className="flex items-center gap-2">
                       <span
                         className="w-2.5 h-2.5 rounded-sm shrink-0"
                         style={{ backgroundColor: bucket.color }}
                       />
-                      <span className="font-semibold text-slate-800">{bucket.label}</span>
-                      <span className="text-[11px] text-slate-400">· {bucket.sub}</span>
+                      <span className="font-semibold text-slate-900">{bucket.label}</span>
+                      <span className="text-[11px] text-slate-500">· {bucket.sub}</span>
                     </div>
-                    <span className="font-mono-num text-slate-900 font-semibold">
+                    <span className="font-mono-num text-slate-900 font-bold">
                       Tk. {formatTaka(bucket.amount)} ({bucket.count})
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${bucket.barBg}`}
                       style={{ width: `${widthPct}%` }}
@@ -1183,41 +1239,50 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Diagram 5: Department Disbursement Breakdown */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 space-y-4">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-semibold text-slate-900">Department Disbursement Diagram</h2>
+            <h2 className="text-sm font-bold text-slate-900">Department Disbursement Diagram</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Color-indexed IOU volume by factory section
             </p>
           </div>
 
           {deptBreakdown.list.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               Department metrics will appear once IOUs are issued
             </div>
           ) : (
             <div className="space-y-3">
               {deptBreakdown.list.slice(0, 6).map((dept, idx) => {
                 const widthPct = Math.max(8, Math.round((dept.amount / deptBreakdown.maxAmount) * 100));
+                const sharePct =
+                  metrics.totalAmount > 0 ? Math.round((dept.amount / metrics.totalAmount) * 100) : 0;
                 const color = DEPT_COLORS[idx % DEPT_COLORS.length];
+                const gradient = DEPT_GRADIENTS[idx % DEPT_GRADIENTS.length];
                 return (
-                  <div key={dept.section} className="space-y-1">
+                  <div
+                    key={dept.section}
+                    className="space-y-1.5 p-2.5 rounded-lg bg-slate-50/70 border border-slate-100"
+                  >
                     <div className="flex items-baseline justify-between text-xs gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{ backgroundColor: color }}
                         />
-                        <span className="font-medium text-slate-800 truncate">{dept.section}</span>
+                        <span className="font-bold text-slate-900 truncate">{dept.section}</span>
                       </div>
-                      <span className="font-mono-num text-slate-900 font-semibold shrink-0">
-                        Tk. {formatTaka(dept.amount)} · {dept.count}
+                      <span className="font-mono-num text-slate-900 font-bold shrink-0">
+                        Tk. {formatTaka(dept.amount)}{' '}
+                        <span className="font-medium text-slate-500">
+                          · {dept.count} ({sharePct}%)
+                        </span>
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="w-full h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${widthPct}%`, backgroundColor: color }}
+                        style={{ width: `${widthPct}%`, background: gradient }}
                       />
                     </div>
                   </div>
@@ -1228,16 +1293,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Diagram 6: Top Advance Holders */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="lg:col-span-4 bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 space-y-4">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-semibold text-slate-900">Top Advance Holders</h2>
+            <h2 className="text-sm font-bold text-slate-900">Top Advance Holders</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Employees ranked by cumulative IOU value
             </p>
           </div>
 
           {topBorrowers.list.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               No borrower data yet
             </div>
           ) : (
@@ -1245,30 +1310,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {topBorrowers.list.map((b, idx) => {
                 const totalPct = Math.max(10, Math.round((b.total / topBorrowers.maxTotal) * 100));
                 const settledRatio = b.total > 0 ? ((b.total - b.pending) / b.total) * 100 : 100;
+                const badgeBg = DEPT_COLORS[idx % DEPT_COLORS.length];
                 return (
-                  <div key={b.id} className="space-y-1">
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <div className="min-w-0">
-                        <span className="font-mono-num text-slate-400 mr-1.5">0{idx + 1}.</span>
-                        <span className="font-semibold text-slate-800 truncate">{b.name}</span>
+                  <div
+                    key={b.id}
+                    className="space-y-1.5 p-2.5 rounded-lg bg-slate-50/70 border border-slate-100"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-6 h-6 rounded-md font-mono-num text-[11px] font-bold text-white inline-flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: badgeBg }}
+                        >
+                          0{idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">{b.name}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{b.section}</div>
+                        </div>
                       </div>
-                      <span className="font-mono-num font-semibold text-slate-900 shrink-0">
+                      <span className="font-mono-num font-bold text-slate-900 shrink-0">
                         Tk. {formatTaka(b.total)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="flex-1 h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-amber-400 rounded-full flex overflow-hidden"
+                          className="h-full bg-gradient-to-r from-amber-500 to-orange-400 rounded-full flex overflow-hidden"
                           style={{ width: `${totalPct}%` }}
                         >
                           <div
-                            className="h-full bg-emerald-500"
+                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-400"
                             style={{ width: `${settledRatio}%` }}
                           />
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono-num text-slate-500 shrink-0">
+                      <span
+                        className={`text-[11px] font-mono-num font-semibold shrink-0 ${
+                          b.pending > 0 ? 'text-amber-700' : 'text-emerald-700'
+                        }`}
+                      >
                         {b.pending > 0 ? `Tk. ${formatTaka(b.pending)} open` : 'All settled'}
                       </span>
                     </div>
@@ -1282,10 +1363,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* 3-User Operator Activity Breakdown (Admin Combined View only) */}
       {isAdmin && effectiveDashboardUserId === 'ALL' && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-5 space-y-4">
           <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900">
                 Operator Activity Comparison (3 Users)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1307,39 +1388,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? Math.max(8, Math.round((op.total / operatorBreakdown.maxTotal) * 100))
                   : 0;
               const color = DEPT_COLORS[idx % DEPT_COLORS.length];
+              const gradient = DEPT_GRADIENTS[idx % DEPT_GRADIENTS.length];
               const isCurrent = op.id.toLowerCase() === currentUser.id.toLowerCase();
+              const initials = op.name
+                .split(' ')
+                .slice(0, 2)
+                .map((w) => w[0] || '')
+                .join('')
+                .toUpperCase();
 
               return (
                 <button
                   key={op.id}
                   type="button"
                   onClick={() => onSelectDashboardUser(op.id)}
-                  className="text-left p-4 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50/70 transition-colors space-y-2.5 cursor-pointer"
+                  className="text-left p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-indigo-400 hover:shadow-xs transition-all space-y-3 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">
-                        {op.name} {isCurrent ? '(You)' : ''}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-9 h-9 rounded-lg text-xs font-bold text-white inline-flex items-center justify-center shrink-0 shadow-xs"
+                        style={{ background: gradient }}
+                      >
+                        {initials || 'OP'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate">
+                          {op.name} {isCurrent ? '(You)' : ''}
+                        </div>
+                        <div className="text-[11px] font-mono-num text-slate-500">{op.id}</div>
                       </div>
-                      <div className="text-[11px] font-mono-num text-slate-500">{op.id}</div>
                     </div>
-                    <span className="font-mono-num text-xs font-semibold text-indigo-700 shrink-0">
+                    <span
+                      className="font-mono-num text-xs font-bold shrink-0"
+                      style={{ color }}
+                    >
                       {op.count} IOU{op.count === 1 ? '' : 's'}
                     </span>
                   </div>
 
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
-                      style={{ width: `${barPct}%`, backgroundColor: color }}
+                      style={{ width: `${barPct}%`, background: gradient }}
                     />
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] font-mono-num">
-                    <span className="text-slate-700 font-semibold">
+                    <span className="text-slate-800 font-bold">
                       Total: Tk. {formatTaka(op.total)}
                     </span>
-                    <span className="text-amber-700">
+                    <span className="text-amber-700 font-semibold">
                       Pending: Tk. {formatTaka(op.pending)}
                     </span>
                   </div>
@@ -1351,11 +1450,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Full-Width Standard Issued IOU Register */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-white via-white to-indigo-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Issued IOU Register</h2>
-            <p className="text-[11px] text-slate-500">
+            <h2 className="text-sm font-bold text-slate-900">Issued IOU Register</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
               Select any 2 slips to print together on one A4 page, or settle/reprint individual vouchers
             </p>
           </div>
@@ -1368,20 +1467,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 placeholder="Search IOU no, ID, name, purpose..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
               />
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md text-xs shrink-0">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs shrink-0">
               {(['all', 'pending', 'redeemed', 'overdue'] as StatusFilter[]).map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setStatusFilter(tab)}
-                  className={`px-2.5 py-1 rounded font-medium capitalize transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1 rounded-md font-medium capitalize transition-all whitespace-nowrap cursor-pointer ${
                     statusFilter === tab
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? tab === 'overdue'
+                        ? 'bg-rose-600 text-white shadow-xs font-semibold'
+                        : tab === 'redeemed'
+                          ? 'bg-emerald-600 text-white shadow-xs font-semibold'
+                          : tab === 'pending'
+                            ? 'bg-amber-500 text-white shadow-xs font-semibold'
+                            : 'bg-indigo-600 text-white shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                   }`}
                 >
                   {tab}
@@ -1433,17 +1538,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-3 w-10 text-center">2-Up</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">IOU No.</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
-                  <th className="py-2.5 px-3">Employee &amp; Section</th>
-                  <th className="py-2.5 px-3">Purpose of Fund</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Prepared By</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Amount</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">5-Day Policy</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Actions</th>
+                <tr className="bg-gradient-to-r from-slate-800 via-indigo-950 to-slate-800 text-slate-100 font-semibold">
+                  <th className="py-3 px-3 w-14 text-center whitespace-nowrap">2-Up</th>
+                  <th className="py-3 px-3 whitespace-nowrap">IOU No.</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Date</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Employee &amp; Section</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Purpose of Fund</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Prepared By</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Amount</th>
+                  <th className="py-3 px-3 whitespace-nowrap">5-Day Policy</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1460,7 +1565,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <tr
                       key={rec.iouNumber}
                       className={`transition-colors ${
-                        isPicked ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70'
+                        isPicked
+                          ? 'bg-indigo-50/70'
+                          : 'even:bg-slate-50/55 hover:bg-indigo-50/40'
                       }`}
                     >
                       <td className="py-2.5 px-3 text-center">
@@ -1581,7 +1688,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 ? 'Reopen as Pending'
                                 : 'Mark as Redeemed'
                             }
-                            className="px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:text-slate-900 border border-slate-200 rounded hover:bg-slate-100 transition-colors cursor-pointer"
+                            className={`px-2.5 py-1 text-[11px] font-semibold border rounded-md transition-colors cursor-pointer ${
+                              rec.status === 'redeemed'
+                                ? 'text-amber-700 bg-amber-50/80 border-amber-200 hover:bg-amber-100 hover:border-amber-300'
+                                : 'text-emerald-700 bg-emerald-50/80 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+                            }`}
                           >
                             {rec.status === 'redeemed' ? (
                               <span className="inline-flex items-center gap-1">
@@ -1596,7 +1707,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             type="button"
                             onClick={() => onLoadRecordToGenerator(rec, true)}
                             title="Load and print IOU slip"
-                            className="p-1.5 text-slate-600 hover:text-indigo-700 border border-slate-200 rounded hover:bg-indigo-50 transition-colors cursor-pointer"
+                            className="p-1.5 text-indigo-600 bg-indigo-50/70 hover:text-indigo-800 border border-indigo-200/80 rounded-md hover:bg-indigo-100 transition-colors cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
@@ -1604,7 +1715,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             type="button"
                             onClick={() => onDeleteRecord(rec.iouNumber)}
                             title="Delete IOU record"
-                            className="p-1.5 text-slate-400 hover:text-rose-600 border border-slate-200 rounded hover:bg-rose-50 transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-rose-700 border border-slate-200 rounded-md hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

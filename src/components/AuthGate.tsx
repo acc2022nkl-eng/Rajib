@@ -10,7 +10,6 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import portalHeroImg from '../assets/images/nkw_knitwear_portal_1796895479934.jpg';
 import { OperatorUser } from '../types/iou';
 
 interface AuthGateProps {
@@ -22,6 +21,39 @@ interface AccountPreview {
   name: string;
   role: 'admin' | 'operator';
 }
+
+const HERO_SLIDES = [
+  {
+    src: '/assets/aistudio/0ee1d855-c94e-468a-8f96-783079f92d85_f4b22e91.png',
+    alt: 'Knitwear garment factory production floor and sewing operator',
+    position: 'object-[55%_center]',
+  },
+  {
+    src: '/assets/aistudio/Green-feature-March-27-2025-web_804cc0b9.png',
+    alt: 'Green sustainable industrial facility surrounded by trees',
+    position: 'object-center',
+  },
+  {
+    src: '/assets/aistudio/images__1__bab3b5cc.jpg',
+    alt: 'Financial growth bar chart and pie chart over laptop keyboard',
+    position: 'object-center',
+  },
+  {
+    src: '/assets/aistudio/images__2__7a2fab77.jpg',
+    alt: 'Accounting calculator, stacked coins, and financial ledgers',
+    position: 'object-center',
+  },
+  {
+    src: '/assets/aistudio/images_cdb75fb9.jpg',
+    alt: 'Isometric accounting workflow diagram with bank, calculator, and laptop',
+    position: 'object-center',
+  },
+  {
+    src: '/assets/aistudio/shutterstock_1967092840_2489e584.jpg',
+    alt: 'Garment factory sewing line with knitwear workers',
+    position: 'object-center',
+  },
+];
 
 interface SetupRow {
   id: string;
@@ -79,9 +111,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSlides, setFailedSlides] = useState<Record<number, boolean>>({});
+  const [activeSlide, setActiveSlide] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [setupRows, setSetupRows] = useState<SetupRow[]>([
     { id: 'nkw-admin', name: 'Accounts Manager (Admin)', role: 'admin', password: '' },
@@ -198,7 +238,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 relative flex items-center justify-center p-4 sm:p-8 lg:p-10 overflow-hidden">
+    <div className="min-h-screen bg-slate-100 relative flex items-center justify-center p-4 sm:p-8 lg:p-10 overflow-x-clip">
       {/* Subtle architectural color atmosphere */}
       <div
         aria-hidden="true"
@@ -213,14 +253,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left Column: High-Definition Visual Showcase */}
           <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-[600px] flex flex-col justify-between text-white overflow-hidden bg-slate-950">
-            {!imgFailed ? (
-              <img
-                src={portalHeroImg}
-                alt="Nayem Knit Wear Ltd. textile spools and fabric swatches on executive desk"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+            {Object.keys(failedSlides).length < HERO_SLIDES.length ? (
+              HERO_SLIDES.map((slide, idx) =>
+                failedSlides[idx] ? null : (
+                  <img
+                    key={slide.src}
+                    src={slide.src}
+                    alt={slide.alt}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedSlides((prev) => ({ ...prev, [idx]: true }))
+                    }
+                    className={`absolute inset-0 w-full h-full object-cover ${slide.position} transition-opacity duration-700 ease-in-out ${
+                      activeSlide === idx ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                    }`}
+                  />
+                )
+              )
             ) : (
               <div
                 aria-hidden="true"
@@ -235,7 +284,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
             {/* Measured multi-stop scrim for crisp WCAG AA readability */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-indigo-950/60"
+              className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/45 to-emerald-950/75"
             />
 
             {/* Top Brand Header inside Visual Showcase */}
@@ -266,29 +315,35 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                   Accounts &amp; Cash-Advance Suite
                 </div>
                 <h1
-                  className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-white leading-tight"
+                  className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-[#ffffff] leading-tight"
                   style={{ textWrap: 'balance' }}
                 >
-                  IOU Management &amp; Google Sheets Portal
+                  IOU Management Portal
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-md">
-                  Issue numbered cash-advance slips in seconds, track 5-working-day redemptions
-                  across personal operator dashboards, and dispatch instant employee SMS alerts.
+                <p className="text-sm sm:text-[15px] font-bold text-[#f70909] h-[44.625px] leading-snug tracking-wide max-w-sm">
+                  &ldquo;Every Taka Accounted. Every Advance on Time.&rdquo;
                 </p>
               </div>
 
-              <div className="border-t border-white/15 pt-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 text-xs">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-slate-300">Active Employee Directory</span>
-                  <span className="font-mono-num font-semibold text-white">1,148 Staff</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-slate-300">Cloud Spreadsheet Sync</span>
-                  <span className="font-semibold text-sky-300">Google Sheets</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
+              <div className="border-t border-white/15 pt-4 flex items-center justify-between gap-3 text-xs">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-slate-300">Automated Notifications</span>
                   <span className="font-semibold text-emerald-300">Issue &amp; Status SMS</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0" aria-label="Switch background photo">
+                  {HERO_SLIDES.map((slide, idx) => (
+                    <button
+                      key={slide.src}
+                      type="button"
+                      onClick={() => setActiveSlide(idx)}
+                      aria-label={`Show photo ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                        activeSlide === idx
+                          ? 'w-6 bg-emerald-400'
+                          : 'w-2.5 bg-white/40 hover:bg-white/70'
+                      }`}
+                    />
+                  ))}
                 </div>
               </div>
             </div>
@@ -325,7 +380,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                     <h2 className="text-xl sm:text-2xl font-display font-bold bg-gradient-to-r from-indigo-950 via-blue-800 to-emerald-700 bg-clip-text text-transparent tracking-tight">
                       Configure 3 Operator Accounts
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-600">
+                    <p className="text-xs sm:text-sm text-[#000000]">
                       Set the User IDs and passwords (minimum 6 characters) for your 3 authorized
                       accounts. Passwords are encrypted before storage.
                     </p>
